@@ -42,7 +42,7 @@
         <section class="panel board-panel"><div class="section-heading"><div><p class="kicker">44 TOTAL SELECTIONS</p><h2>DRAFT BOARD</h2></div><span id="onClock" class="on-clock">WAITING TO START</span></div><div id="draftBoard" class="draft-board"></div></section>
         <section class="panel player-panel"><div class="section-heading"><div><p class="kicker">PLAYOFF PLAYER POOL</p><h2>AVAILABLE PLAYERS</h2></div><span id="availableCount" class="muted">0 AVAILABLE</span></div>
           <div class="filters"><input id="playerSearch" type="search" placeholder="Search players…" aria-label="Search players"><select id="positionFilter" aria-label="Filter position"><option value="">All positions</option><option>QB</option><option>RB</option><option>WR</option><option>TE</option></select><select id="teamFilter" aria-label="Filter NFL team"><option value="">All teams</option></select></div>
-          <div class="player-head"><span>PLAYER</span><span>PPG</span><span>SEASON</span><span>LAST 4</span><span></span></div><div id="players" class="players"></div>
+          <div class="player-head"><button type="button" data-player-sort="full_name" aria-sort="ascending">PLAYER <span class="sort-arrow">↑</span></button><button type="button" data-player-sort="avg_ppg" aria-sort="none">PPG <span class="sort-arrow">↕</span></button><button type="button" data-player-sort="season_points" aria-sort="none">SEASON <span class="sort-arrow">↕</span></button><button type="button" data-player-sort="last4_points" aria-sort="none">LAST 4 <span class="sort-arrow">↕</span></button><span></span></div><div id="players" class="players"></div>
         </section>
         <aside class="panel roster-panel"><div class="section-heading"><div><p class="kicker">YOUR 11 PLAYERS</p><h2>MY ROSTER</h2></div><span id="rosterProgress" class="muted">0 / 11</span></div><div id="myRoster" class="roster"></div><p id="rosterRules" class="roster-rules">One player per NFL team. No duplicate players.</p></aside>
       </div>
@@ -51,6 +51,6 @@
     <footer><span>CHALUPAFF</span><span>BUILT FOR THE BRAGGING RIGHTS.</span><a href="import-players.html" style="color:#69d5ee">UPDATE PLAYER DATA</a><span id="updatedAt">Waiting for live data…</span></footer>
   </main>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script src="app.js?v=20261201-2"></script>
+  <script src="app.js?v=20261201-3"></script>
 </body>
 </html>
