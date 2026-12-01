@@ -50,12 +50,6 @@ create table if not exists public.fantasy_draft_picks (
   picked_at timestamptz not null default now(),
   unique(seat_number, roster_slot)
 );
-create unique index if not exists fantasy_one_player_per_nfl_team
-  on public.fantasy_draft_picks(seat_number, (select null));
-
--- Replace the expression index above with a normal uniqueness guarantee enforced in the RPC.
-drop index if exists public.fantasy_one_player_per_nfl_team;
-
 create index if not exists fantasy_players_available_idx
   on public.fantasy_players(is_playoff_eligible, position, full_name);
 create index if not exists fantasy_picks_seat_idx
@@ -75,8 +69,9 @@ create policy "fantasy players readable" on public.fantasy_players for select to
 drop policy if exists "fantasy picks readable" on public.fantasy_draft_picks;
 create policy "fantasy picks readable" on public.fantasy_draft_picks for select to anon, authenticated using (true);
 
-grant select on public.fantasy_draft_settings, public.fantasy_draft_seats,
-  public.fantasy_players, public.fantasy_draft_picks to anon, authenticated;
+grant select on public.fantasy_draft_settings, public.fantasy_players, public.fantasy_draft_picks to anon, authenticated;
+revoke select on public.fantasy_draft_seats from anon, authenticated;
+grant select (seat_number, display_name, claimed_at) on public.fantasy_draft_seats to anon, authenticated;
 
 create or replace function public.claim_fantasy_draft_seat(
   p_seat_number integer, p_display_name text, p_recovery_token text
