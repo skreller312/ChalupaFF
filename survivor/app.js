@@ -114,7 +114,7 @@
     const groups=[1,2,3,4].map(round=>{
       const rows=SLOTS.filter(x=>x[1]===round).map(([slot,r,conf,label])=>{
         const selected=pick(uid,slot),opts=candidates(slot,uid),g=game(slot);
-        const disabled=!own||locked()||!opts.length;
+        const disabled=!own||(locked()&&!s.profile?.is_admin)||!opts.length;
         const options=opts.map(t=>'<option value="'+t.team_id+'" '+(selected===t.team_id?"selected":"")+'>'+(t.seed?"#"+t.seed+" ":"")+esc(t.name)+'</option>').join("");
         const status=g?.status==="final"?(selected===g.winner_team_id?"CORRECT":"INCORRECT"):"+"+POINTS[r]+" PTS";
         return '<div class="pick-row"><div><div class="slot-label">'+esc(label)+'</div><div class="slot-detail">'+esc(conf==="SB"?"Super Bowl LXI":conf+" • "+ROUNDS[r])+'</div></div>'+(own&&!locked()?'<select data-pick="'+slot+'" '+(disabled?"disabled":"")+'><option value="">'+(opts.length?"Select winner…":"Complete previous round first")+'</option>'+options+'</select>':'<div class="team-line">'+(selected?logo(selected,true)+'<span class="team-meta"><b>'+esc(teamName(selected))+'</b><small>'+(team(selected)?.record||"")+'</small></span>':'<span class="subtle">No pick</span>')+'</div>')+'<div class="'+(g?.status==="final"?"pick-status":"pts")+'">'+status+'</div></div>';
@@ -122,7 +122,7 @@
       return '<section class="bracket-card"><div class="round-heading"><span class="round-number">'+round+'</span><h3>'+ROUNDS[round]+'</h3><span>+'+POINTS[round]+' POINTS</span></div>'+rows+'</section>';
     }).join("");
     const be=entry(uid),tie=be?.super_bowl_total??"";
-    return '<div class="section-head"><div><h2>'+(own?"YOUR PLAYOFF BRACKET":esc(who?.display_name||"PLAYER")+"'S BRACKET")+'</h2><p>'+(own?(locked()?"Your selections are final.":"Choose every winner. Complete earlier rounds to unlock later picks."):"Full bracket and results.")+'</p></div><span class="badge">'+(locked()?"LOCKED":"EDITABLE UNTIL KICKOFF")+'</span></div>'+groups+'<section class="panel"><div class="panel-title"><h3>SUPER BOWL TIEBREAKER</h3><span class="badge">CLOSEST WINS</span></div><p class="subtle">Predict the combined points scored by both teams in Super Bowl LXI.</p><div class="pick-row"><div><div class="slot-label">TOTAL COMBINED POINTS</div><div class="slot-detail">Example: 47 points.</div></div>'+(own&&!locked()?'<input id="superBowlTotal" type="number" min="0" max="120" placeholder="e.g. 47" value="'+esc(tie)+'">':'<b class="pts">'+esc(tie||"—")+'</b>')+'<div class="pts">TIEBREAK</div></div></section>'+(own?'<div class="save-row"><p id="pickSaveMessage">Picks remain private until the lock time.</p><button class="btn btn-save" id="saveBracketBtn" '+(locked()?"disabled":"")+'>SAVE BRACKET ✓</button></div>':'<button class="ghost" data-goto="leaderboard">← BACK TO STANDINGS</button>');
+    return '<div class="section-head"><div><h2>'+(own?"YOUR PLAYOFF BRACKET":esc(who?.display_name||"PLAYER")+"'S BRACKET")+'</h2><p>'+(own?(locked()?"Your selections are final.":"Choose every winner. Complete earlier rounds to unlock later picks."):"Full bracket and results.")+'</p></div><span class="badge">'+(locked()?"LOCKED":"EDITABLE UNTIL KICKOFF")+'</span></div>'+groups+'<section class="panel"><div class="panel-title"><h3>SUPER BOWL TIEBREAKER</h3><span class="badge">CLOSEST WINS</span></div><p class="subtle">Predict the combined points scored by both teams in Super Bowl LXI.</p><div class="pick-row"><div><div class="slot-label">TOTAL COMBINED POINTS</div><div class="slot-detail">Example: 47 points.</div></div>'+(own&&(!locked()||s.profile?.is_admin)?'<input id="superBowlTotal" type="number" min="0" max="120" placeholder="e.g. 47" value="'+esc(tie)+'">':'<b class="pts">'+esc(tie||"—")+'</b>')+'<div class="pts">TIEBREAK</div></div></section>'+(own?'<div class="save-row"><p id="pickSaveMessage">Picks remain private until the lock time.</p><button class="btn btn-save" id="saveBracketBtn" '+(locked()?"disabled":"")+'>SAVE BRACKET ✓</button></div>':'<button class="ghost" data-goto="leaderboard">← BACK TO STANDINGS</button>');
   }
   function gamesPage(){
     return '<div class="section-head"><div><h2>PLAYOFF GAME CENTER</h2><p>Live scores, completed results, and league pick percentages.</p></div><span class="badge">AUTO REFRESH</span></div>'+[1,2,3,4].map(r=>'<section class="round-block"><div class="round-heading"><span class="round-number">'+r+'</span><h3>'+ROUNDS[r]+'</h3><span>+'+POINTS[r]+' PTS</span></div><div class="grid-two">'+SLOTS.filter(x=>x[1]===r).map(x=>gameCard(x[0])).join("")+'</div></section>').join("");
@@ -151,17 +151,16 @@
   function setPage(page,uid){s.page=page;s.viewUser=uid||(page==="bracket"?s.user.id:null);render();window.scrollTo({top:0,behavior:"smooth"});}
   async function saveBracket(){
     if(locked()&&!s.profile?.is_admin){notify("The bracket is locked.");load();return;}
-    const rows=SLOTS.map(x=>({user_id:s.user.id,game_slot:x[0],team_id:pick(s.user.id,x[0])})).filter(x=>x.team_id);
+    const rows=SLOTS.map(x=>({game_slot:x[0],team_id:pick(s.user.id,x[0])})).filter(x=>x.team_id);
     const val=$("superBowlTotal")?.value;
     if(val!==""&&(Number(val)<0||Number(val)>120||!Number.isInteger(Number(val)))){notify("Enter a valid combined score from 0 to 120.");return;}
     const btn=$("saveBracketBtn");btn.disabled=true;btn.textContent="SAVING…";
     try{
-      const del=await db.from("picks").delete().eq("user_id",s.user.id);if(del.error)throw del.error;
-      if(rows.length){const ins=await db.from("picks").insert(rows);if(ins.error)throw ins.error;}
-      const up=await db.from("bracket_entries").upsert({user_id:s.user.id,super_bowl_total:val===""?null:Number(val),updated_at:new Date().toISOString()});if(up.error)throw up.error;
+      const result=await db.rpc("save_survivor_bracket",{p_picks:rows,p_super_bowl_total:val===""?null:Number(val)});
+      if(result.error)throw result.error;
       notify("Bracket saved. Picks remain private until lock.");await load();
     }catch(e){console.error(e);notify("Save failed: "+e.message);}
-    finally{btn.disabled=false;btn.textContent="SAVE BRACKET ✓";}
+    finally{btn.disabled=locked()&&!s.profile?.is_admin;btn.textContent="SAVE BRACKET ✓";}
   }
   async function saveTeam(id){
     const seed=Number(document.querySelector('[data-seed="'+id+'"]').value);
