@@ -4,7 +4,7 @@ Mobile-first playoff bracket pool for the 2026 NFL season (postseason played in 
 
 ## Current feature set
 
-- Supabase Auth registration and login; passwords are hashed and managed by Supabase Auth.
+- Display-name/password registration and login through Supabase Auth; passwords are hashed by Supabase Auth. No email address is collected for new players.
 - First account registered after the SQL setup becomes league administrator.
 - Full 13-game NFL playoff bracket with dynamic NFL reseeding for the Divisional Round.
 - Scoring: Wild Card 1 point, Divisional 2, Conference Championships 4, Super Bowl 8.
@@ -35,7 +35,7 @@ https://doiphqcqtpplllosnwnb.supabase.co
 3. In Authentication → URL Configuration, set the Site URL to:
    https://skreller312.github.io/ChalupaFF/survivor/
 4. Add the same URL to the allowed Redirect URLs. If GitHub Pages preview URLs are used, add only the exact additional URLs needed.
-5. In Authentication settings, choose whether email confirmation is required. If enabled, users must confirm their email before logging in.
+5. In Authentication settings, turn email confirmation off.
 6. The first account registered after the trigger is installed is automatically made league admin. Register the league owner first, before sharing the public URL.
 
 The frontend uses the existing project's public publishable key. A publishable/anon key is expected to be visible in a browser and is protected by Supabase Row Level Security. Never put the Supabase service-role key in app.js or any browser asset.
