@@ -30,17 +30,17 @@
       <section class="auth-card">
         <div class="auth-tabs"><button class="auth-tab active" data-auth="login">LOG IN</button><button class="auth-tab" data-auth="signup">CREATE ACCOUNT</button></div>
         <form id="loginForm" class="auth-form">
-          <label>Email<input id="loginEmail" type="email" autocomplete="email" required placeholder="you@example.com"></label>
+          <label>Display name or email<input id="loginEmail" type="text" autocomplete="username" required placeholder="Your display name"></label>
           <label>Password<input id="loginPassword" type="password" autocomplete="current-password" required placeholder="Your password"></label>
           <button class="btn btn-primary" type="submit">ENTER THE LEAGUE <span>→</span></button>
           <p id="loginMessage" class="form-message" role="status"></p>
         </form>
         <form id="signupForm" class="auth-form hidden">
           <label>Display name<input id="signupName" type="text" minlength="2" maxlength="24" autocomplete="nickname" required placeholder="What should the league call you?"></label>
-          <label>Email<input id="signupEmail" type="email" autocomplete="email" required placeholder="you@example.com"></label>
-          <label>Password<input id="signupPassword" type="password" minlength="8" autocomplete="new-password" required placeholder="At least 8 characters"></label>
+          
+          <label>Password<input id="signupPassword" type="password" minlength="6" autocomplete="new-password" required placeholder="At least 6 characters"></label>
           <button class="btn btn-primary" type="submit">JOIN THE LEAGUE <span>→</span></button>
-          <p class="security-note">Passwords are securely hashed and managed by Supabase Auth. We never store or display your plaintext password. Use a unique password you don't use elsewhere.</p>
+          <p class="security-note">No email needed. Passwords are hashed by Supabase Auth; use a password unique to this league. Password reset by email is not available.</p>
           <p id="signupMessage" class="form-message" role="status"></p>
         </form>
       </section>
