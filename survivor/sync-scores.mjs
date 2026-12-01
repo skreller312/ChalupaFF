@@ -25,7 +25,7 @@ function roundFor(event) {
 }
 function slotFor(event, competitors) {
   const round = roundFor(event);
-  const ids = competitors.map(c=>c.team.team_id);
+  const ids = competitors.map(c=>c.team.abbreviation);
   const mapped = ids.map(id=>byAbbr.get(id)).filter(Boolean);
   if (mapped.length !== 2) return null;
   const conf = mapped[0].conference;
@@ -48,7 +48,7 @@ for (const event of events) {
   const home = competitors.find(c=>c.homeAway==="home");
   const away = competitors.find(c=>c.homeAway==="away");
   if (!home || !away) continue;
-  const homeTeam = byAbbr.get(home.team.team_id), awayTeam = byAbbr.get(away.team.team_id);
+  const homeTeam = byAbbr.get(home.team.abbreviation), awayTeam = byAbbr.get(away.team.abbreviation);
   const statusType = competition.status?.type || event.status?.type || {};
   const completed = statusType.completed === true || statusType.state === "post";
   const live = statusType.state === "in";
