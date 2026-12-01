@@ -18,9 +18,11 @@ insert into public.fantasy_draft_settings(id) values (true) on conflict (id) do 
 create table if not exists public.fantasy_draft_seats (
   seat_number integer primary key check (seat_number between 1 and 4),
   display_name text not null check (length(trim(display_name)) between 1 and 30),
-  token_hash text not null unique,
+  token_hash text not null,
   claimed_at timestamptz not null default now()
 );
+
+create unique index if not exists fantasy_draft_seats_token_hash_uidx on public.fantasy_draft_seats(token_hash);
 
 create table if not exists public.fantasy_players (
   player_id text primary key,
@@ -117,6 +119,8 @@ begin
    where seat_number = p_seat_number and token_hash = token_digest;
   return found;
 end; $$;
+
+drop function if exists public.start_fantasy_draft();
 
 create or replace function public.start_fantasy_draft(p_recovery_token text)
 returns jsonb language plpgsql security definer set search_path = public, extensions as $
