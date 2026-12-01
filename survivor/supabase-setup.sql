@@ -12,9 +12,12 @@ create table if not exists public.profiles (
   created_at timestamptz not null default now()
 );
 
--- Display names double as usernames; prevent duplicate names regardless of capitalization.\ndrop index if exists public.profiles_display_name_username_idx;
+-- Display names double as usernames; prevent duplicate names regardless of capitalization.
+drop index if exists public.profiles_display_name_username_idx;
 create unique index profiles_display_name_username_idx
-  on public.profiles (lower(regexp_replace(trim(display_name), '[^a-zA-Z0-9]', '', 'g')));\n\ncreate table if not exists public.league_settings (
+  on public.profiles (lower(regexp_replace(trim(display_name), '[^a-zA-Z0-9]', '', 'g')));
+
+create table if not exists public.league_settings (
   id boolean primary key default true check (id = true),
   lock_at timestamptz not null default '2027-01-16T18:00:00Z',
   season integer not null default 2026,
