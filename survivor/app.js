@@ -90,7 +90,7 @@
     return {counts,total};
   }
   function gameCard(slot){
-    const g=game(slot),meta=SLOTS.find(x=>x[0]===slot),round=meta[1],teams=matchup(g,slot);
+    const g=game(slot),meta=SLOTS.find(x=>x[0]===slot),round=meta[1],teams=g?.home_team_id&&g?.away_team_id?[team(g.home_team_id),team(g.away_team_id)].filter(Boolean):[];
     const home=g?.home_team_id?team(g.home_team_id):teams[0],away=g?.away_team_id?team(g.away_team_id):teams[1];
     const stateLabel=g?.status==="in_progress"?"LIVE":g?.status==="final"?"FINAL":"SCHEDULED";
     const score=g?.home_score!=null&&g?.away_score!=null?g.home_score+" — "+g.away_score:"VS";
