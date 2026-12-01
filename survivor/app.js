@@ -134,7 +134,13 @@
   }
   function adminPage(){
     if(!s.profile?.is_admin)return '<div class="empty">Administrator access required.</div>';
-    return '<div class="section-head"><div><h2>LEAGUE CONTROL ROOM</h2><p>Manage projected seeds and correct results.</p></div><span class="badge">ADMIN</span></div><div class="admin-grid"><section class="panel"><div class="panel-title"><h3>PROJECTED PLAYOFF FIELD</h3><span class="subtle">Edit seed</span></div>'+s.teams.map(t=>'<div class="admin-row"><span class="team-line">'+logo(t.team_id,true)+'<span class="team-meta"><b>'+esc(t.name)+'</b><small>'+t.conference+' • '+t.abbreviation+'</small></span></span><input aria-label="seed" type="number" min="1" max="7" value="'+(t.seed||"")+'" data-seed="'+t.team_id+'"><button data-save-team="'+t.team_id+'">SAVE</button></div>').join("")+'</section><section class="panel"><div class="panel-title"><h3>MANUAL GAME CORRECTIONS</h3><span class="subtle">Optional override</span></div>'+s.games.map(g=>'<div class="admin-row"><span><b>'+esc(g.game_slot.replaceAll("_"," "))+'</b><small class="subtle">'+esc(teamName(g.home_team_id))+' vs '+esc(teamName(g.away_team_id))+'</small></span><input type="number" min="0" placeholder="Home" value="'+(g.home_score??"")+'" data-score="'+g.game_slot+'" data-side="home"><input type="number" min="0" placeholder="Away" value="'+(g.away_score??"")+'" data-score="'+g.game_slot+'" data-side="away"></div><button class="ghost" data-save-game="'+g.game_slot+'">SAVE RESULT</button>').join("")+'</section></div><section class="panel" style="margin-top:15px"><h3>LEAGUE SETTINGS</h3><p class="subtle">Lock time: '+esc(ctDate(lockAt()))+'. Database enforces the cutoff using server time. Admin cannot see picks before lock.</p><div class="stat-pills"><span>PLAYERS <b>'+s.profiles.length+'</b></span><span>LOCK <b>'+(locked()?"LOCKED":"OPEN")+'</b></span><span>TEAMS <b>'+s.teams.length+'</b></span></div></section>';
+    const localLock=new Date(new Date(lockAt()).getTime()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,16);
+    const members=s.profiles.map(p=>'<div class="admin-row"><input type="text" maxlength="24" value="'+esc(p.display_name)+'" data-profile-name="'+p.user_id+'" aria-label="Display name"><span class="subtle">'+(p.is_admin?'ADMIN':'MEMBER')+'</span><button data-save-profile="'+p.user_id+'">SAVE</button>'+(p.user_id===s.user.id?'<span class="badge">YOU</span>':'<button data-toggle-admin="'+p.user_id+'" data-next-admin="'+(!p.is_admin)+'">'+(p.is_admin?'REMOVE ADMIN':'MAKE ADMIN')+'</button>')+'</div>').join("");
+    return '<div class="section-head"><div><h2>LEAGUE CONTROL ROOM</h2><p>Manage members, seeds, lock time, and game results.</p></div><span class="badge">ADMIN</span></div>'+
+      '<section class="panel"><div class="panel-title"><h3>MEMBERS & ACCESS</h3><span class="subtle">'+s.profiles.length+' registered</span></div>'+members+'</section>'+
+      '<section class="panel" style="margin-top:15px"><div class="panel-title"><h3>LOCKOUT SETTINGS</h3><span class="subtle">Server-enforced cutoff</span></div><p class="subtle">Current deadline: '+esc(ctDate(lockAt()))+'. Changing this updates the database lock for everyone.</p><div class="admin-row"><input id="lockAtInput" type="datetime-local" value="'+localLock+'"><button id="saveLockBtn">UPDATE LOCK</button></div></section>'+
+      '<div class="admin-grid" style="margin-top:15px"><section class="panel"><div class="panel-title"><h3>PROJECTED PLAYOFF FIELD</h3><span class="subtle">Edit seed</span></div>'+s.teams.map(t=>'<div class="admin-row"><span class="team-line">'+logo(t.team_id,true)+'<span class="team-meta"><b>'+esc(t.name)+'</b><small>'+t.conference+' • '+t.abbreviation+'</small></span></span><input aria-label="seed" type="number" min="1" max="7" value="'+(t.seed||"")+'" data-seed="'+t.team_id+'"><button data-save-team="'+t.team_id+'">SAVE</button></div>').join("")+'</section>'+
+      '<section class="panel"><div class="panel-title"><h3>MANUAL GAME CORRECTIONS</h3><span class="subtle">Optional override</span></div>'+s.games.map(g=>'<div class="admin-row"><span><b>'+esc(g.game_slot.replaceAll("_"," "))+'</b><small class="subtle">'+esc(teamName(g.home_team_id))+' vs '+esc(teamName(g.away_team_id))+'</small></span><input type="number" min="0" placeholder="Home" value="'+(g.home_score??"")+'" data-score="'+g.game_slot+'" data-side="home"><input type="number" min="0" placeholder="Away" value="'+(g.away_score??"")+'" data-score="'+g.game_slot+'" data-side="away"></div><button class="ghost" data-save-game="'+g.game_slot+'">SAVE RESULT</button>').join("")+'</section></div>';
   }
   function render(){
     if(!s.user)return;
@@ -147,6 +153,9 @@
     $("saveBracketBtn")?.addEventListener("click",saveBracket);
     document.querySelectorAll("[data-save-team]").forEach(b=>b.addEventListener("click",()=>saveTeam(b.dataset.saveTeam)));
     document.querySelectorAll("[data-save-game]").forEach(b=>b.addEventListener("click",()=>saveGame(b.dataset.saveGame)));
+    document.querySelectorAll("[data-toggle-admin]").forEach(b=>b.addEventListener("click",()=>saveAdminRole(b.dataset.toggleAdmin,b.dataset.nextAdmin==="true")));
+    document.querySelectorAll("[data-save-profile]").forEach(b=>b.addEventListener("click",()=>saveProfileName(b.dataset.saveProfile)));
+    $("saveLockBtn")?.addEventListener("click",saveLock);
   }
   function setPage(page,uid){s.page=page;s.viewUser=uid||(page==="bracket"?s.user.id:null);render();window.scrollTo({top:0,behavior:"smooth"});}
   async function saveBracket(){
@@ -167,6 +176,23 @@
     if(!Number.isInteger(seed)||seed<1||seed>7){notify("Seed must be 1–7.");return;}
     const r=await db.from("teams").update({seed:seed,is_projected:false,updated_at:new Date().toISOString()}).eq("team_id",id);
     if(r.error){notify("Team update failed: "+r.error.message);return;}notify("Team seed updated.");load();
+  }
+  async function saveProfileName(uid){
+    const name=document.querySelector('[data-profile-name="'+uid+'"]').value.trim();
+    if(name.length<2||name.length>24){notify("Display names must be 2–24 characters.");return;}
+    const r=await db.from("profiles").update({display_name:name}).eq("user_id",uid);
+    if(r.error){notify("Profile update failed: "+r.error.message);return;}notify("Display name updated.");load();
+  }
+  async function saveAdminRole(uid,isAdmin){
+    const r=await db.from("profiles").update({is_admin:isAdmin}).eq("user_id",uid);
+    if(r.error){notify("Role update failed: "+r.error.message);return;}notify(isAdmin?"League admin added.":"League admin removed.");load();
+  }
+  async function saveLock(){
+    const value=$("lockAtInput")?.value;
+    if(!value){notify("Choose a lock date and time.");return;}
+    const timestamp=new Date(value).toISOString();
+    const r=await db.from("league_settings").update({lock_at:timestamp,updated_at:new Date().toISOString()}).eq("id",true);
+    if(r.error){notify("Lock update failed: "+r.error.message);return;}notify("League lock time updated.");load();
   }
   async function saveGame(slot){
     const home=Number(document.querySelector('[data-score="'+slot+'"][data-side="home"]').value),away=Number(document.querySelector('[data-score="'+slot+'"][data-side="away"]').value),g=game(slot);
