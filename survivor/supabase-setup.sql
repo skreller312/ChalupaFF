@@ -235,7 +235,7 @@ create trigger guard_survivor_admin_flag before update on public.profiles
 for each row execute procedure public.guard_survivor_admin_flag();
 
 revoke update on public.profiles from authenticated;
-grant update(display_name) on public.profiles to authenticated;
+grant update(display_name,is_admin) on public.profiles to authenticated;
 
 -- Enable Supabase Realtime broadcasts for the live dashboard.
 do $$
