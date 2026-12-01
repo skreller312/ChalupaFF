@@ -43,7 +43,7 @@
     $("seats").querySelectorAll("[data-seat]").forEach(el=>el.addEventListener("click",()=>{if(!seat(Number(el.dataset.seat))) openClaim(Number(el.dataset.seat));}));
     $("claimForm").classList.toggle("hidden",!state.selectedSeat);
     $("releaseSeat").classList.toggle("hidden",!state.mySeat||state.settings?.status!=="lobby");
-    $("startDraft").classList.toggle("hidden",state.settings?.status!=="lobby"||state.seats.length!==4||state.mySeat!==1||state.players.length<44);
+    $("startDraft").classList.toggle("hidden",state.settings?.status!=="lobby"||state.seats.length!==4||state.mySeat!==1||state.players.length<44);\n    $("resetDraft").classList.toggle("hidden",state.mySeat!==1||(state.picks.length===0&&state.settings?.status==="lobby"));
     $("mySeat").textContent=state.mySeat?"You control draft position "+state.mySeat:"Choose an open position to join.";
   }
   function openClaim(n) { state.selectedSeat=n; $("claimLabel").textContent="CLAIM DRAFT POSITION "+n; $("claimMessage").textContent=""; $("claimForm").classList.remove("hidden"); $("managerName").focus(); }
@@ -91,6 +91,15 @@
     if(count < (baseLimits[p.position]||0)) return true;
     return p.position!=="QB" && count===(baseLimits[p.position]||0) && !flexUsed;
   }
+  async function resetDraft() {
+    if(state.mySeat!==1||!state.token)return;
+    if(!confirm("Reset the draft? This clears every pick and returns the room to the lobby. Manager seats and player data will be kept."))return;
+    const password=prompt("Enter the commissioner reset password:");
+    if(password===null)return;
+    const {error}=await db.rpc("reset_fantasy_draft",{p_recovery_token:state.token,p_password:password});
+    if(error){notify(error.message);return;}
+    await load();notify("Draft reset. All 44 picks are cleared; manager seats and players are preserved.");
+  }
   async function makePick(id) {
     if(!isMyTurn()||!state.token)return;
     const p=player(id);if(!p)return;
@@ -122,7 +131,7 @@
       .subscribe(status=>{if(status==="SUBSCRIBED")connection(true);else if(status==="CHANNEL_ERROR"||status==="TIMED_OUT")connection(false);});
   }
   document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll("[data-tab]").forEach(x=>x.classList.toggle("active",x===b));$("draftTab").classList.toggle("hidden",b.dataset.tab!=="draft");$("scoringTab").classList.toggle("hidden",b.dataset.tab!=="scoring");}));
-  $("claimForm").addEventListener("submit",claim);$("releaseSeat").addEventListener("click",release);$("startDraft").addEventListener("click",start);
+  $("claimForm").addEventListener("submit",claim);$("releaseSeat").addEventListener("click",release);$("startDraft").addEventListener("click",start);$("resetDraft").addEventListener("click",resetDraft);
   ["playerSearch","positionFilter","teamFilter"].forEach(id=>$(id).addEventListener(id==="playerSearch"?"input":"change",renderPlayers));
   restoreClaim();renderScoring();
   load().then(()=>{ $("setupNotice").classList.add("hidden"); subscribe(); }).catch(e=>{connection(false);$("setupNotice").classList.remove("hidden");$("setupNotice").textContent="DATABASE SETUP REQUIRED — run fantasy-playoffs/supabase-setup.sql in the ChalupaFF Supabase project to activate seat claims and live draft-room sync. "+e.message;notify("Draft room database setup is not complete.");});
