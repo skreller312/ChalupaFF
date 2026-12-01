@@ -41,7 +41,7 @@ generate.addEventListener("click",async()=>{
  try{
   const [players,...weekly]=await Promise.all([
    getJson("https://api.sleeper.app/v1/players/nfl"),
-   ...Array.from({length:lastCompletedWeek},(_,i)=>getJson("https://api.sleeper.com/stats/nfl/regular/"+season+"/"+(i+1)))
+   ...Array.from({length:lastCompletedWeek},(_,i)=>getJson("https://api.sleeper.com/stats/nfl/"+season+"/"+(i+1)+"?season_type=regular"))
   ]);
   statusEl.textContent="Processing players and weekly scoring…";
   const statsByPlayer={};
