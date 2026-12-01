@@ -253,3 +253,100 @@ begin
   alter publication supabase_realtime add table public.profiles;
 exception when duplicate_object then null;
 end $$;
+
+-- Atomic bracket save with server-side validation of the NFL reseeding path.
+create or replace function public.save_survivor_bracket(p_picks jsonb, p_super_bowl_total integer default null)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  uid uuid := auth.uid();
+  item record;
+  conf text;
+  seed_a integer;
+  seed_b integer;
+  selected_seed integer;
+  lowest_winner_seed integer;
+  wildcard_count integer;
+  allowed_count integer;
+begin
+  if uid is null then raise exception 'You must be logged in'; end if;
+  if public.picks_are_locked() and not public.is_survivor_admin() then
+    raise exception 'The bracket is locked';
+  end if;
+  if jsonb_typeof(p_picks) <> 'array' then raise exception 'Picks must be an array'; end if;
+  if p_super_bowl_total is not null and (p_super_bowl_total < 0 or p_super_bowl_total > 120) then
+    raise exception 'Super Bowl combined score must be between 0 and 120';
+  end if;
+  if (select count(*) from jsonb_to_recordset(p_picks) as x(game_slot text, team_id text))
+     <> (select count(distinct x.game_slot) from jsonb_to_recordset(p_picks) as x(game_slot text, team_id text)) then
+    raise exception 'Duplicate game slots are not allowed';
+  end if;
+
+  for item in select x.game_slot, x.team_id
+    from jsonb_to_recordset(p_picks) as x(game_slot text, team_id text)
+  loop
+    if not exists(select 1 from public.games where game_slot = item.game_slot) then
+      raise exception 'Unknown game slot: %', item.game_slot;
+    end if;
+    if not exists(select 1 from public.teams where team_id = item.team_id) then
+      raise exception 'Unknown team: %', item.team_id;
+    end if;
+
+    if item.game_slot like '%_WC_%' then
+      conf := split_part(item.game_slot,'_',1);
+      seed_a := split_part(item.game_slot,'_',3)::integer;
+      seed_b := split_part(item.game_slot,'_',4)::integer;
+      select t.seed into selected_seed from public.teams t
+      where t.team_id = item.team_id and t.conference = conf;
+      if selected_seed is null or selected_seed not in (seed_a,seed_b) then
+        raise exception 'Wild Card pick is not one of the teams in %', item.game_slot;
+      end if;
+    elsif item.game_slot in ('AFC_DIV_TOP','AFC_DIV_OTHER','NFC_DIV_TOP','NFC_DIV_OTHER') then
+      conf := split_part(item.game_slot,'_',1);
+      select count(*), max(t.seed) into wildcard_count, lowest_winner_seed
+      from jsonb_to_recordset(p_picks) as x(game_slot text, team_id text)
+      join public.teams t on t.team_id = x.team_id
+      where x.game_slot in (conf||'_WC_2_7',conf||'_WC_3_6',conf||'_WC_4_5')
+        and t.conference = conf;
+      if wildcard_count <> 3 then raise exception 'Choose all three % Wild Card winners before the Divisional Round', conf; end if;
+      select t.seed into selected_seed from public.teams t
+      where t.team_id = item.team_id and t.conference = conf;
+      if selected_seed is null then raise exception 'Divisional pick must be from the correct conference'; end if;
+      if item.game_slot = conf||'_DIV_TOP' then
+        if selected_seed not in (1,lowest_winner_seed) then raise exception 'The top seed plays the lowest remaining Wild Card seed'; end if;
+      else
+        select count(*) into allowed_count
+        from jsonb_to_recordset(p_picks) as x(game_slot text, team_id text)
+        join public.teams t on t.team_id=x.team_id
+        where x.game_slot in (conf||'_WC_2_7',conf||'_WC_3_6',conf||'_WC_4_5')
+          and t.team_id=item.team_id and t.seed <> lowest_winner_seed and t.conference=conf;
+        if allowed_count = 0 then raise exception 'Other Divisional matchup must use the two remaining Wild Card winners'; end if;
+      end if;
+    elsif item.game_slot in ('AFC_CHAMP','NFC_CHAMP') then
+      conf := split_part(item.game_slot,'_',1);
+      select count(*) into allowed_count
+      from jsonb_to_recordset(p_picks) as x(game_slot text, team_id text)
+      where x.game_slot in (conf||'_DIV_TOP',conf||'_DIV_OTHER') and x.team_id=item.team_id;
+      if allowed_count = 0 then raise exception 'Conference Championship pick must advance from the Divisional Round'; end if;
+    elsif item.game_slot = 'SUPER_BOWL' then
+      select count(*) into allowed_count
+      from jsonb_to_recordset(p_picks) as x(game_slot text, team_id text)
+      where x.game_slot in ('AFC_CHAMP','NFC_CHAMP') and x.team_id=item.team_id;
+      if allowed_count = 0 then raise exception 'Super Bowl pick must be an AFC or NFC champion'; end if;
+    end if;
+  end loop;
+
+  delete from public.picks where user_id = uid;
+  insert into public.picks(user_id,game_slot,team_id)
+  select uid,x.game_slot,x.team_id
+  from jsonb_to_recordset(p_picks) as x(game_slot text,team_id text);
+
+  insert into public.bracket_entries(user_id,super_bowl_total,updated_at)
+  values(uid,p_super_bowl_total,now())
+  on conflict(user_id) do update set super_bowl_total=excluded.super_bowl_total,updated_at=now();
+
+  return jsonb_build_object('success',true,'picks_saved',jsonb_array_length(p_picks));
+end; $$;
+
+revoke insert, update, delete on public.picks, public.bracket_entries from authenticated;
+revoke all on function public.save_survivor_bracket(jsonb,integer) from public;
+grant execute on function public.save_survivor_bracket(jsonb,integer) to authenticated;
