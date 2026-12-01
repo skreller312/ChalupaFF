@@ -1,5 +1,5 @@
 -- NFL Playoff Survivor League — Supabase schema
--- Run once in Supabase SQL Editor for project doiphqcqtpplllosnwnb.
+-- Run once in Supabase SQL Editor for project insrrawshfbqyjkwgcos.
 -- Passwords are managed by Supabase Auth (bcrypt hashing); never store plaintext passwords.
 
 create schema if not exists extensions;

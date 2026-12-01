@@ -1,6 +1,6 @@
 (() => {
-  const URL = "https://doiphqcqtpplllosnwnb.supabase.co";
-  const KEY = "sb_publishable_9PK-LsqyPseBOqdNS6hQGg_HDzKp7aj";
+  const URL = "https://insrrawshfbqyjkwgcos.supabase.co";
+  const KEY = "sb_publishable_pI_3fiKeMpk5vLf6wnNzJw_V8r21uTF";
   const LOCK_DEFAULT = "2027-01-16T18:00:00Z";
   const ROUNDS = {1:"WILD CARD",2:"DIVISIONAL",3:"CONFERENCE CHAMPIONSHIPS",4:"SUPER BOWL"};
   const POINTS = {1:1,2:2,3:4,4:8};
