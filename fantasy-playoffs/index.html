@@ -19,7 +19,7 @@
   </header>
   <main class="shell">
     <section class="intro">
-      <div><p class="kicker">THE ROAD TO THE SUPER BOWL</p><h1>BUILD YOUR<br><em>PLAYOFF ROSTER.</em></h1><p class="muted">Four managers. Eleven picks each. One player per NFL team. Player stats and eligibility are placeholders until the player pool is loaded.</p></div>
+      <div><p class="kicker">THE ROAD TO THE SUPER BOWL</p><h1>BUILD YOUR<br><em>PLAYOFF ROSTER.</em></h1><p class="muted">Four managers. Eleven picks each. One player per NFL team. Load the projected playoff player pool and current season stats using the Sleeper import utility.</p></div>
       <div class="status-card"><span>DRAFT STATUS</span><strong id="draftStatus">LOBBY</strong><small id="pickStatus">44 PICKS · SNAKE FORMAT</small></div>
     </section>
     <div id="setupNotice" class="setup-notice hidden" role="status"></div>
@@ -48,7 +48,7 @@
       </div>
     </section>
     <section id="scoringTab" class="hidden"><div class="panel scoring-panel"><p class="kicker">LEAGUE SETTINGS</p><h2>SCORING</h2><p class="muted">Draft-room updates sync through Supabase. Player statistics and live scoring are not connected yet; scoring values shown here are provisional placeholders pending final league-settings verification.</p><div id="scoringRules" class="scoring-grid"></div></div></section>
-    <footer><span>CHALUPAFF</span><span>BUILT FOR THE BRAGGING RIGHTS.</span><span id="updatedAt">Waiting for live data…</span></footer>
+    <footer><span>CHALUPAFF</span><span>BUILT FOR THE BRAGGING RIGHTS.</span><a href="import-players.html" style="color:#69d5ee">UPDATE PLAYER DATA</a><span id="updatedAt">Waiting for live data…</span></footer>
   </main>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script src="app.js?v=20261201-2"></script>
