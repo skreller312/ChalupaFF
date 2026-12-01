@@ -18,7 +18,7 @@ insert into public.fantasy_draft_settings(id) values (true) on conflict (id) do 
 create table if not exists public.fantasy_draft_seats (
   seat_number integer primary key check (seat_number between 1 and 4),
   display_name text not null check (length(trim(display_name)) between 1 and 30),
-  token_hash text not null,
+  token_hash text not null unique,
   claimed_at timestamptz not null default now()
 );
 
@@ -118,10 +118,19 @@ begin
   return found;
 end; $$;
 
-create or replace function public.start_fantasy_draft()
-returns jsonb language plpgsql security definer set search_path = public as $$
-declare claimed integer;
+create or replace function public.start_fantasy_draft(p_recovery_token text)
+returns jsonb language plpgsql security definer set search_path = public, extensions as $
+declare
+  claimed integer;
+  token_digest text := encode(digest(coalesce(p_recovery_token,''), 'sha256'), 'hex');
+  draft_status text;
 begin
+  select status into draft_status
+    from public.fantasy_draft_settings where id for update;
+  if draft_status is distinct from 'lobby' then raise exception 'The draft has already started.'; end if;
+  if not exists(select 1 from public.fantasy_draft_seats where seat_number=1 and token_hash=token_digest) then
+    raise exception 'Only the manager in draft position 1 can start the draft.';
+  end if;
   select count(*) into claimed from public.fantasy_draft_seats;
   if claimed <> 4 then raise exception 'All four draft positions must be claimed before starting.'; end if;
   if (select count(*) from public.fantasy_players where is_playoff_eligible) < 44 then
@@ -129,7 +138,7 @@ begin
   end if;
   update public.fantasy_draft_settings set status='drafting', started_at=now(), updated_at=now() where id;
   return jsonb_build_object('status','drafting');
-end; $$;
+end; $;
 
 create or replace function public.make_fantasy_draft_pick(
   p_recovery_token text, p_player_id text
@@ -179,22 +188,29 @@ begin
     join public.fantasy_players fp using(player_id)
     where p.seat_number=seat and fp.position=player_row.position;
 
-  if player_row.position='QB' then base_max:=2;
-  elsif player_row.position in ('RB','WR') then base_max:=4;
-  else base_max:=3; end if;
-  if pos_count >= base_max then raise exception 'Your roster has no remaining slot for another %.', player_row.position; end if;
+  -- Base position limits are QB 2, RB 3, WR 3, TE 2.
+  -- A fourth RB/WR or third TE may use the single FLEX slot.
+  if player_row.position='QB' then
+    base_max:=2;
+  elsif player_row.position in ('RB','WR') then
+    base_max:=3;
+  else
+    base_max:=2;
+  end if;
 
   if player_row.position='QB' then
+    if pos_count >= base_max then raise exception 'Your QB limit (2) is already full.'; end if;
     slot_name := case when pos_count=0 then 'QB1' else 'QB2' end;
-  elsif player_row.position='RB' then
-    slot_name := case when pos_count<3 then 'RB'||(pos_count+1) else 'FLEX' end;
-  elsif player_row.position='WR' then
-    slot_name := case when pos_count<3 then 'WR'||(pos_count+1) else 'FLEX' end;
+  elsif pos_count < base_max then
+    if player_row.position='RB' then slot_name := 'RB'||(pos_count+1);
+    elsif player_row.position='WR' then slot_name := 'WR'||(pos_count+1);
+    else slot_name := 'TE'||(pos_count+1);
+    end if;
   else
-    slot_name := case when pos_count<2 then 'TE'||(pos_count+1) else 'FLEX' end;
-  end if;
-  if slot_name='FLEX' and exists(select 1 from public.fantasy_draft_picks where seat_number=seat and roster_slot='FLEX') then
-    raise exception 'Your FLEX slot is already filled.';
+    if exists(select 1 from public.fantasy_draft_picks where seat_number=seat and roster_slot='FLEX') then
+      raise exception 'Your FLEX slot is already filled; the % limit cannot be exceeded.', player_row.position;
+    end if;
+    slot_name := 'FLEX';
   end if;
 
   insert into public.fantasy_draft_picks(pick_number,round_number,pick_in_round,seat_number,player_id,roster_slot)
@@ -209,11 +225,11 @@ end; $$;
 
 revoke all on function public.claim_fantasy_draft_seat(integer,text,text) from public;
 revoke all on function public.release_fantasy_draft_seat(integer,text) from public;
-revoke all on function public.start_fantasy_draft() from public;
+revoke all on function public.start_fantasy_draft(text) from public;
 revoke all on function public.make_fantasy_draft_pick(text,text) from public;
 grant execute on function public.claim_fantasy_draft_seat(integer,text,text) to anon, authenticated;
 grant execute on function public.release_fantasy_draft_seat(integer,text) to anon, authenticated;
-grant execute on function public.start_fantasy_draft() to anon, authenticated;
+grant execute on function public.start_fantasy_draft(text) to anon, authenticated;
 grant execute on function public.make_fantasy_draft_pick(text,text) to anon, authenticated;
 
 do $$
