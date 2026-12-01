@@ -43,7 +43,8 @@
     $("seats").querySelectorAll("[data-seat]").forEach(el=>el.addEventListener("click",()=>{if(!seat(Number(el.dataset.seat))) openClaim(Number(el.dataset.seat));}));
     $("claimForm").classList.toggle("hidden",!state.selectedSeat);
     $("releaseSeat").classList.toggle("hidden",!state.mySeat||state.settings?.status!=="lobby");
-    $("startDraft").classList.toggle("hidden",state.settings?.status!=="lobby"||state.seats.length!==4||state.mySeat!==1||state.players.length<44);\n    $("resetDraft").classList.toggle("hidden",state.picks.length===0&&state.settings?.status==="lobby");
+    $("startDraft").classList.toggle("hidden",state.settings?.status!=="lobby"||state.seats.length!==4||state.mySeat!==1||state.players.length<44);
+    $("resetDraft").classList.toggle("hidden",state.picks.length===0&&state.settings?.status==="lobby");
     $("mySeat").textContent=state.mySeat?"You control draft position "+state.mySeat:"Choose an open position to join.";
   }
   function openClaim(n) { state.selectedSeat=n; $("claimLabel").textContent="CLAIM DRAFT POSITION "+n; $("claimMessage").textContent=""; $("claimForm").classList.remove("hidden"); $("managerName").focus(); }
