@@ -43,7 +43,7 @@
     $("seats").querySelectorAll("[data-seat]").forEach(el=>el.addEventListener("click",()=>{if(!seat(Number(el.dataset.seat))) openClaim(Number(el.dataset.seat));}));
     $("claimForm").classList.toggle("hidden",!state.selectedSeat);
     $("releaseSeat").classList.toggle("hidden",!state.mySeat||state.settings?.status!=="lobby");
-    $("startDraft").classList.toggle("hidden",state.settings?.status!=="lobby"||state.seats.length!==4);
+    $("startDraft").classList.toggle("hidden",state.settings?.status!=="lobby"||state.seats.length!==4||state.mySeat!==1);
     $("mySeat").textContent=state.mySeat?"You control draft position "+state.mySeat:"Choose an open position to join.";
   }
   function openClaim(n) { state.selectedSeat=n; $("claimLabel").textContent="CLAIM DRAFT POSITION "+n; $("claimMessage").textContent=""; $("claimForm").classList.remove("hidden"); $("managerName").focus(); }
@@ -62,7 +62,7 @@
   }
   async function start() {
     if(!confirm("Start the draft? All four positions must be claimed and the player pool ready."))return;
-    const {error}=await db.rpc("start_fantasy_draft");
+    const {error}=await db.rpc("start_fantasy_draft",{p_recovery_token:state.token});
     if(error){notify(error.message);return;} await load();notify("The draft is live!");
   }
   function renderBoard() {
@@ -86,7 +86,10 @@
   function canUsePosition(p) {
     if(!state.mySeat)return false;
     const count=state.picks.filter(x=>x.seat_number===state.mySeat&&player(x.player_id)?.position===p.position).length;
-    const limits={QB:2,RB:4,WR:4,TE:3};return count<(limits[p.position]||0)&&!(count>=({QB:2,RB:3,WR:3,TE:2}[p.position]||0)&&state.picks.some(x=>x.seat_number===state.mySeat&&x.roster_slot==="FLEX"));
+    const baseLimits={QB:2,RB:3,WR:3,TE:2};
+    const flexUsed=state.picks.some(x=>x.seat_number===state.mySeat&&x.roster_slot==="FLEX");
+    if(count < (baseLimits[p.position]||0)) return true;
+    return p.position!=="QB" && count===(baseLimits[p.position]||0) && !flexUsed;
   }
   async function makePick(id) {
     if(!isMyTurn()||!state.token)return;
