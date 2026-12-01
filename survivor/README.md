@@ -100,7 +100,7 @@ This preserves a full bracket-prediction experience while matching the NFL's res
 | Conference Championship | 4 |
 | Super Bowl | 8 |
 
-There are 13 playoff games, for a maximum of 32 points. If users tie on points, the winner is the participant whose predicted combined Super Bowl points are closest to the actual combined score. If still tied, display the tied players as co-leaders.
+There are 13 playoff games, for a maximum of 30 points. If users tie on points, the winner is the participant whose predicted combined Super Bowl points are closest to the actual combined score. If still tied, display the tied players as co-leaders.
 
 ## Lock and visibility
 
