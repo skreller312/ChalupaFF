@@ -22,5 +22,5 @@ jobs:
       - name: Sync ESPN postseason scoreboard to Supabase
         env:
           SUPABASE_URL: https://doiphqcqtpplllosnwnb.supabase.co
-          SUPABASE_SERVICE_ROLE_KEY: \${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: node survivor/sync-scores.mjs
