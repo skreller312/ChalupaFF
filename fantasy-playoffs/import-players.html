@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ChalupaFF Player Pool Import</title>
+<style>
+:root{color-scheme:dark;--bg:#07111f;--panel:#0d1b2b;--line:#203a53;--text:#f4f7fb;--muted:#8fa4b9;--cyan:#69d5ee;--lime:#b9f36a;--gold:#ffc45b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 Inter,system-ui,sans-serif}.wrap{max-width:950px;margin:auto;padding:28px 18px}h1{font-size:28px;margin:0 0 8px}.muted{color:var(--muted)}.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;margin:16px 0}.teams{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px}.team{padding:9px 11px;background:#091725;border:1px solid var(--line);border-radius:8px;font-size:12px}.team b{color:var(--cyan)}button{background:#1679b9;color:white;border:0;border-radius:8px;padding:12px 16px;font-weight:800;cursor:pointer}button:disabled{opacity:.5;cursor:wait}textarea{width:100%;min-height:250px;background:#06101c;color:#d9e8f5;border:1px solid var(--line);border-radius:8px;padding:12px;font:12px/1.5 ui-monospace,monospace}#status{white-space:pre-wrap;color:var(--lime)}.warning{color:var(--gold)}.actions{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}
+</style></head>
+<body><main class="wrap">
+<p class="muted">CHALUPAFF · FANTASY PLAYOFFS · ONE-TIME DATA IMPORT</p>
+<h1>Load the 2026 playoff player pool</h1>
+<p class="muted">This tool reads Sleeper's public NFL player database and completed 2026 weekly stats, filters to the current projected 14-team playoff field, and generates SQL for your existing Supabase project. It does not need a Supabase key and does not write to the database directly.</p>
+<section class="panel"><h2>Current projected playoff teams</h2><p class="muted">Week 13 picture, standings through Week 12 (December 1, 2026). Refresh the import if the playoff field changes.</p><div class="teams" id="teams"></div></section>
+<section class="panel"><h2>Generate import SQL</h2><p class="muted">Stats: 2026 regular-season half-PPR points through Week 12, matching the Vinegar Touchers' 0.5 PPR settings. PPG is total points divided by games played; Last 4 is the total over Weeks 9–12.</p>
+<div class="actions"><button id="generate">FETCH PLAYER DATA</button><button id="download" disabled>DOWNLOAD SQL</button></div><p id="status">Ready. Fetching will make one player-database request and 12 weekly-stats requests to Sleeper.</p><p id="summary" class="muted"></p><textarea id="sql" spellcheck="false" placeholder="Generated SQL will appear here…"></textarea></section>
+<section class="panel"><h2>Apply to Supabase</h2><ol><li>Click <b>FETCH PLAYER DATA</b> and wait for the player count and SQL to appear.</li><li>Download the SQL file.</li><li>Open the existing Supabase project, go to SQL Editor, paste the file contents, and run it.</li><li>Refresh the Fantasy Playoffs draft room. The player pool and stats should appear.</li></ol><p class="warning">Run this only while the draft is in the lobby. The script refreshes playoff eligibility for the 14-team field, but it does not delete picks, seats, or player records.</p></section>
+</main>
+<script>
+const teams=[
+["BUF","Buffalo Bills"],["JAX","Jacksonville Jaguars"],["CIN","Cincinnati Bengals"],["DEN","Denver Broncos"],["KC","Kansas City Chiefs"],["PIT","Pittsburgh Steelers"],["NE","New England Patriots"],
+["SF","San Francisco 49ers"],["CHI","Chicago Bears"],["NYG","New York Giants"],["CAR","Carolina Panthers"],["DET","Detroit Lions"],["MIN","Minnesota Vikings"],["LA","Los Angeles Rams"]
+];
+const season=2026,lastCompletedWeek=12;
+const teamNames=Object.fromEntries(teams);
+document.getElementById("teams").innerHTML=teams.map(([abbr,name])=>'<div class="team"><b>'+abbr+'</b> · '+name+'</div>').join("");
+const statusEl=document.getElementById("status"),sqlEl=document.getElementById("sql"),download=document.getElementById("download"),generate=document.getElementById("generate");
+function escSql(v){return String(v??"").replace(/'/g,"''")}
+function n(v){const x=Number(v);return Number.isFinite(x)?x:0}
+async function getJson(url){const r=await fetch(url);if(!r.ok)throw new Error("HTTP "+r.status+" from "+url);return r.json()}
+function scoreSql(p,stats){
+ const weeks=Object.keys(stats).map(Number).filter(w=>w>=1&&w<=lastCompletedWeek).sort((a,b)=>a-b);
+ const played=weeks.filter(w=>n(stats[w]?.gp)>0);
+ const total=played.reduce((s,w)=>s+n(stats[w]?.pts_half_ppr),0);
+ const last4=played.slice(-4).reduce((s,w)=>s+n(stats[w]?.pts_half_ppr),0);
+ const gp=played.length;
+ return {gp,total,avg:gp?total/gp:0,last4};
+}
+generate.addEventListener("click",async()=>{
+ generate.disabled=true;download.disabled=true;sqlEl.value="";statusEl.textContent="Fetching Sleeper's player database…";
+ try{
+  const [players,...weekly]=await Promise.all([
+   getJson("https://api.sleeper.app/v1/players/nfl"),
+   ...Array.from({length:lastCompletedWeek},(_,i)=>getJson("https://api.sleeper.com/stats/nfl/regular/"+season+"/"+(i+1)))
+  ]);
+  statusEl.textContent="Processing players and weekly scoring…";
+  const statsByPlayer={};
+  weekly.forEach((weekData,i)=>Object.entries(weekData||{}).forEach(([id,s])=>{
+    if(id.startsWith("TEAM_"))return;
+    (statsByPlayer[id]??={})[i+1]=s||{};
+  }));
+  const eligible=Object.values(players||{}).filter(p=>
+    p&&p.player_id&&teamNames[p.team]&&["QB","RB","WR","TE"].includes(p.position)&&p.active!==false&&p.status!=="Retired"
+  ).map(p=>{
+    const id=String(p.player_id),s=scoreSql(p,statsByPlayer[id]||{});
+    return {id,name:[p.first_name,p.last_name].filter(Boolean).join(" ")||p.full_name||"Unknown",pos:p.position,team:p.team,teamName:teamNames[p.team],...s};
+  }).sort((a,b)=>a.team.localeCompare(b.team)||a.pos.localeCompare(b.pos)||a.name.localeCompare(b.name));
+  if(eligible.length<44)throw new Error("Only "+eligible.length+" players matched. Import cancelled; do not run an incomplete pool.");
+  const stamp=new Date().toISOString();
+  const values=eligible.map(p=>"("+[
+   "'"+escSql(p.id)+"'","'"+escSql(p.name)+"'","'"+p.pos+"'","'"+p.team+"'","'"+p.team+"'","'"+escSql(p.teamName)+"'",
+   "'https://sleepercdn.com/images/team_logos/"+p.team.toLowerCase()+".png'","'https://sleepercdn.com/content/nfl/players/thumb/"+p.id+".jpg'",
+   p.avg.toFixed(2),p.total.toFixed(2),p.last4.toFixed(2),p.gp,"'"+stamp+"'", "true","'"+stamp+"'"
+  ].join(", ")+")").join(",\n");
+  const sql="-- ChalupaFF 2026 Fantasy Playoffs player pool\n-- Source: Sleeper public player database + weekly regular-season stats\n-- Generated: "+stamp+"\n-- Scoring: 0.5 PPR; passing TD 4; INT -1; rush/receiving TD 6; yardage 0.1/yd; fumbles lost -2\n-- Stats through completed Week 12. Last 4 = Weeks 9-12 for each player's games played.\n\nbegin;\nupdate public.fantasy_players set is_playoff_eligible=false, updated_at=now();\ninsert into public.fantasy_players (player_id,full_name,position,team_id,team_abbr,team_name,team_logo_url,headshot_url,avg_ppg,season_points,last4_points,games_played,stats_updated_at,is_playoff_eligible,updated_at)\nvalues\n"+values+"\non conflict (player_id) do update set full_name=excluded.full_name,position=excluded.position,team_id=excluded.team_id,team_abbr=excluded.team_abbr,team_name=excluded.team_name,team_logo_url=excluded.team_logo_url,headshot_url=excluded.headshot_url,avg_ppg=excluded.avg_ppg,season_points=excluded.season_points,last4_points=excluded.last4_points,games_played=excluded.games_played,stats_updated_at=excluded.stats_updated_at,is_playoff_eligible=true,updated_at=now();\ncommit;\n\nselect count(*) as eligible_players from public.fantasy_players where is_playoff_eligible=true;";
+  sqlEl.value=sql;download.disabled=false;
+  document.getElementById("summary").textContent=eligible.length+" players loaded from "+teams.length+" projected playoff teams. Stats are current through Week "+lastCompletedWeek+".";
+  statusEl.textContent="Success. SQL is ready to download and run in Supabase.";
+ }catch(e){statusEl.textContent="Import failed: "+e.message+"\nNo database changes were made. Try again later or report this error.";console.error(e)}
+ finally{generate.disabled=false}
+});
+download.addEventListener("click",()=>{
+ const blob=new Blob([sqlEl.value],{type:"text/sql;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");
+ a.href=url;a.download="chalupaff-fantasy-playoffs-player-import-2026.sql";a.click();URL.revokeObjectURL(url);
+});
+</script></body></html>
