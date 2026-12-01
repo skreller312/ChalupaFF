@@ -43,7 +43,7 @@
     $("seats").querySelectorAll("[data-seat]").forEach(el=>el.addEventListener("click",()=>{if(!seat(Number(el.dataset.seat))) openClaim(Number(el.dataset.seat));}));
     $("claimForm").classList.toggle("hidden",!state.selectedSeat);
     $("releaseSeat").classList.toggle("hidden",!state.mySeat||state.settings?.status!=="lobby");
-    $("startDraft").classList.toggle("hidden",state.settings?.status!=="lobby"||state.seats.length!==4||state.mySeat!==1||state.players.length<44);\n    $("resetDraft").classList.toggle("hidden",state.mySeat!==1||(state.picks.length===0&&state.settings?.status==="lobby"));
+    $("startDraft").classList.toggle("hidden",state.settings?.status!=="lobby"||state.seats.length!==4||state.mySeat!==1||state.players.length<44);\n    $("resetDraft").classList.toggle("hidden",state.picks.length===0&&state.settings?.status==="lobby");
     $("mySeat").textContent=state.mySeat?"You control draft position "+state.mySeat:"Choose an open position to join.";
   }
   function openClaim(n) { state.selectedSeat=n; $("claimLabel").textContent="CLAIM DRAFT POSITION "+n; $("claimMessage").textContent=""; $("claimForm").classList.remove("hidden"); $("managerName").focus(); }
@@ -92,13 +92,12 @@
     return p.position!=="QB" && count===(baseLimits[p.position]||0) && !flexUsed;
   }
   async function resetDraft() {
-    if(state.mySeat!==1||!state.token)return;
-    if(!confirm("Reset the draft? This clears every pick and returns the room to the lobby. Manager seats and player data will be kept."))return;
-    const password=prompt("Enter the commissioner reset password:");
+    if(!confirm("Reset the practice draft? This clears every pick and returns the room to the lobby. Manager seats and player data will be kept."))return;
+    const password=prompt("Enter reset password:");
     if(password===null)return;
-    const {error}=await db.rpc("reset_fantasy_draft",{p_recovery_token:state.token,p_password:password});
+    const {error}=await db.rpc("reset_fantasy_draft",{p_password:password});
     if(error){notify(error.message);return;}
-    await load();notify("Draft reset. All 44 picks are cleared; manager seats and players are preserved.");
+    await load();notify("Draft reset. All picks are cleared; manager seats and players are preserved.");
   }
   async function makePick(id) {
     if(!isMyTurn()||!state.token)return;
