@@ -19,7 +19,7 @@
   </header>
   <main class="shell">
     <section class="intro">
-      <div><p class="kicker">THE ROAD TO THE SUPER BOWL</p><h1>BUILD YOUR<br><em>PLAYOFF ROSTER.</em></h1><p class="muted">Four managers. Eleven picks each. One player per NFL team.</p></div>
+      <div><p class="kicker">THE ROAD TO THE SUPER BOWL</p><h1>BUILD YOUR<br><em>PLAYOFF ROSTER.</em></h1><p class="muted">Four managers. Eleven picks each. One player per NFL team. Player stats and eligibility are placeholders until the player pool is loaded.</p></div>
       <div class="status-card"><span>DRAFT STATUS</span><strong id="draftStatus">LOBBY</strong><small id="pickStatus">44 PICKS · SNAKE FORMAT</small></div>
     </section>
     <nav class="tabs" aria-label="Fantasy Playoffs tabs">
@@ -28,7 +28,7 @@
     </nav>
     <section id="draftTab">
       <div class="seat-panel">
-        <div class="section-heading"><div><p class="kicker">CLAIM YOUR SPOT</p><h2>THE DRAFT ROOM</h2></div><span class="live-pill"><i></i> LIVE</span></div>
+        <div class="section-heading"><div><p class="kicker">CLAIM YOUR SPOT</p><h2>THE DRAFT ROOM</h2></div><span class="live-pill"><i></i> ROOM SYNC</span></div>
         <div id="seats" class="seats"></div>
         <form id="claimForm" class="claim-form hidden">
           <label id="claimLabel" for="managerName">YOUR DISPLAY NAME</label>
@@ -46,7 +46,7 @@
         <aside class="panel roster-panel"><div class="section-heading"><div><p class="kicker">YOUR 11 PLAYERS</p><h2>MY ROSTER</h2></div><span id="rosterProgress" class="muted">0 / 11</span></div><div id="myRoster" class="roster"></div><p id="rosterRules" class="roster-rules">One player per NFL team. No duplicate players.</p></aside>
       </div>
     </section>
-    <section id="scoringTab" class="hidden"><div class="panel scoring-panel"><p class="kicker">LEAGUE SETTINGS</p><h2>SCORING</h2><p class="muted">Scoring uses The Vinegar Touchers' 2026 Sleeper settings. The live scoring experience will be built after draft mechanics are complete.</p><div id="scoringRules" class="scoring-grid"></div></div></section>
+    <section id="scoringTab" class="hidden"><div class="panel scoring-panel"><p class="kicker">LEAGUE SETTINGS</p><h2>SCORING</h2><p class="muted">Draft-room updates sync through Supabase. Player statistics and live scoring are not connected yet; scoring values shown here are provisional placeholders pending final league-settings verification.</p><div id="scoringRules" class="scoring-grid"></div></div></section>
     <footer><span>CHALUPAFF</span><span>BUILT FOR THE BRAGGING RIGHTS.</span><span id="updatedAt">Waiting for live data…</span></footer>
   </main>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
