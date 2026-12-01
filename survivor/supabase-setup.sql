@@ -164,6 +164,19 @@ create policy "users edit own entry" on public.bracket_entries for update to aut
 using ((user_id = auth.uid() and not public.picks_are_locked()) or public.is_survivor_admin())
 with check ((user_id = auth.uid() and not public.picks_are_locked()) or public.is_survivor_admin());
 
+-- Safe pre-lock roster progress: exposes only per-player pick counts, never team selections.
+-- SECURITY DEFINER bypasses picks RLS but returns aggregate counts only.
+create or replace function public.get_survivor_pick_status()
+returns table(user_id uuid, picks_submitted integer)
+language sql stable security definer set search_path = public as $
+  select p.user_id, count(pk.game_slot)::integer as picks_submitted
+  from public.profiles p
+  left join public.picks pk on pk.user_id = p.user_id
+  group by p.user_id;
+$;
+revoke all on function public.get_survivor_pick_status() from public;
+grant execute on function public.get_survivor_pick_status() to authenticated;
+
 -- Leaderboard is safe to expose after lock because underlying picks remain protected by RLS.
 create or replace view public.leaderboard
 with (security_invoker = true) as

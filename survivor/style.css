@@ -43,3 +43,17 @@
 .tiebreak-panel{margin-top:14px}
 @media(max-width:900px){.conference-pair{grid-template-columns:1fr}.conference-columns{grid-template-columns:1fr 1fr 1fr}.conference-bracket{padding:10px}}
 @media(max-width:560px){.visual-bracket{padding:7px}.conference-bracket{padding:7px}.conference-columns{grid-template-columns:1fr 1fr;gap:7px}.bracket-round-col:last-child{grid-column:1/-1}.bracket-round-col:last-child .visual-game{max-width:50%;margin:0 auto;width:100%}.visual-team{gap:3px;padding:5px 2px}.visual-team img{width:17px;height:17px}.visual-team .team-meta b{font-size:8px}.visual-team .team-meta small{font-size:6px}.conference-title span{font-size:7px}.bracket-col-title{font-size:7px}}
+
+
+/* Pre-lock pool roster and bracket submission progress */
+.pool-summary{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:4px 0 14px;color:var(--muted);font:800 8px Inter;letter-spacing:.12em}
+.pool-summary b{font:900 22px Barlow Condensed;color:var(--cyan);margin-left:8px}
+.pool-summary b:first-child{margin-left:0}
+.pool-table th:last-child,.pool-table td:last-child{text-align:right}
+.pool-count{font:800 14px Barlow Condensed;color:var(--text);white-space:nowrap}
+.pick-status{display:inline-block;padding:5px 7px;border-radius:6px;font:800 8px Inter;letter-spacing:.06em;white-space:nowrap}
+.pick-status.complete{background:#203c2b;color:var(--lime)}
+.pick-status.progress{background:#3d3420;color:var(--gold)}
+.pick-status.not-started{background:#263545;color:#a6b8c8}
+.pool-privacy{margin:13px 0 0}
+@media(max-width:540px){.pool-table th,.pool-table td{padding:9px 3px}.pick-status{font-size:7px;padding:4px 5px}}
