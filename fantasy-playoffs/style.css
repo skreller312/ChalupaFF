@@ -3,5 +3,3 @@
 .player-placeholder{display:flex;flex-direction:column;gap:7px;padding:28px 18px}.player-placeholder strong{color:var(--gold);font-size:11px;letter-spacing:.12em}.player-placeholder span{max-width:440px;margin:auto;line-height:1.6}
 
 .setup-notice{margin:0 0 16px;padding:12px 14px;border:1px solid #8a6934;background:#2a2114;border-radius:10px;color:#f4d69a;font-size:12px;line-height:1.55}
-
-.danger{background:#7f1d1d;color:#fff;border:1px solid #b91c1c;padding:10px 14px;border-radius:8px;font-weight:800;letter-spacing:.06em}.danger:hover{background:#991b1b}
