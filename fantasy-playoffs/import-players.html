@@ -28,13 +28,31 @@ const statusEl=document.getElementById("status"),sqlEl=document.getElementById("
 function escSql(v){return String(v??"").replace(/'/g,"''")}
 function n(v){const x=Number(v);return Number.isFinite(x)?x:0}
 async function getJson(url){const r=await fetch(url);if(!r.ok)throw new Error("HTTP "+r.status+" from "+url);return r.json()}
-function scoreSql(p,stats){
+function scoreSql(stats){
  const weeks=Object.keys(stats).map(Number).filter(w=>w>=1&&w<=lastCompletedWeek).sort((a,b)=>a-b);
  const played=weeks.filter(w=>n(stats[w]?.gp)>0);
  const total=played.reduce((s,w)=>s+n(stats[w]?.pts_half_ppr),0);
- const last4=played.slice(-4).reduce((s,w)=>s+n(stats[w]?.pts_half_ppr),0);
- const gp=played.length;
+ const gp=played.reduce((s,w)=>s+n(stats[w]?.gp),0);
+ const last4=played.filter(w=>w>=lastCompletedWeek-3).reduce((s,w)=>s+n(stats[w]?.pts_half_ppr),0);
  return {gp,total,avg:gp?total/gp:0,last4};
+}
+function normalizeWeeklyStats(payload){
+ const out={};
+ const add=(id,record)=>{
+  if(!id||!record||typeof record!=="object")return;
+  const key=String(id);
+  if(key.startsWith("TEAM_"))return;
+  const candidate=record.stats&&typeof record.stats==="object"?{...record.stats,...record}:record;
+  if(candidate.pts_half_ppr!==undefined||candidate.gp!==undefined)out[key]=candidate;
+ };
+ if(Array.isArray(payload)){
+  payload.forEach(row=>add(row?.player_id??row?.playerId??row?.id,row));
+ }else if(payload&&typeof payload==="object"){
+  const rows=payload.players??payload.stats??payload.data??payload;
+  if(Array.isArray(rows))rows.forEach(row=>add(row?.player_id??row?.playerId??row?.id,row));
+  else if(rows&&typeof rows==="object")Object.entries(rows).forEach(([id,row])=>add(row?.player_id??row?.playerId??id,row));
+ }
+ return out;
 }
 generate.addEventListener("click",async()=>{
  generate.disabled=true;download.disabled=true;sqlEl.value="";statusEl.textContent="Fetching Sleeper's player database…";
@@ -45,29 +63,42 @@ generate.addEventListener("click",async()=>{
   ]);
   statusEl.textContent="Processing players and weekly scoring…";
   const statsByPlayer={};
-  weekly.forEach((weekData,i)=>Object.entries(weekData||{}).forEach(([id,s])=>{
-    if(id.startsWith("TEAM_"))return;
-    (statsByPlayer[id]??={})[i+1]=s||{};
-  }));
-  const eligible=Object.values(players||{}).filter(p=>{
+  const weeklyDiagnostics=[];
+  weekly.forEach((payload,i)=>{
+    const normalized=normalizeWeeklyStats(payload);
+    weeklyDiagnostics.push({week:i+1,players:Object.keys(normalized).length});
+    Object.entries(normalized).forEach(([id,s])=>{
+      (statsByPlayer[id]??={})[i+1]=s;
+    });
+  });
+  const stattedPlayerCount=Object.keys(statsByPlayer).length;
+  if(stattedPlayerCount===0)throw new Error("Sleeper returned no recognizable player stat records. The response format may have changed; no SQL was generated.");
+  const teamMatched=Object.values(players||{}).filter(p=>{
     if(!p||!p.player_id||!["QB","RB","WR","TE"].includes(p.position)||p.active===false||p.status==="Retired")return false;
     const code=p.team==="LAR"?"LA":p.team==="JAC"?"JAX":p.team==="WSH"?"WAS":p.team;
     return !!teamNames[code];
-  }).map(p=>{
-    const id=String(p.player_id),s=scoreSql(p,statsByPlayer[id]||{});
+  });
+  const allMatched=teamMatched.map(p=>{
+    const id=String(p.player_id),s=scoreSql(statsByPlayer[id]||{});
     const team=p.team==="LAR"?"LA":p.team==="JAC"?"JAX":p.team==="WSH"?"WAS":p.team;
     return {id,name:[p.first_name,p.last_name].filter(Boolean).join(" ")||p.full_name||"Unknown",pos:p.position,team,teamName:teamNames[team],...s};
-  }).sort((a,b)=>a.team.localeCompare(b.team)||a.pos.localeCompare(b.pos)||a.name.localeCompare(b.name));
-  if(eligible.length<44)throw new Error("Only "+eligible.length+" players matched. Import cancelled; do not run an incomplete pool.");
+  });
+  const eligible=allMatched.filter(p=>p.gp>0&&p.total>0)
+    .sort((a,b)=>a.team.localeCompare(b.team)||a.pos.localeCompare(b.pos)||a.name.localeCompare(b.name));
+  if(eligible.length<44)throw new Error("Only "+eligible.length+" players have nonzero 2026 stats (of "+teamMatched.length+" team-matched players). Import cancelled; no SQL was generated.");
+  if(eligible.length<teamMatched.length*0.25)throw new Error("Only "+eligible.length+" of "+teamMatched.length+" team-matched players have stats. This looks like an incomplete Sleeper response; import cancelled.");
+  if(!eligible.some(p=>p.avg>0)||eligible.every(p=>p.total===0))throw new Error("No valid fantasy points were found. Import cancelled; no SQL was generated.");
   const stamp=new Date().toISOString();
   const values=eligible.map(p=>"("+[
    "'"+escSql(p.id)+"'","'"+escSql(p.name)+"'","'"+p.pos+"'","'"+p.team+"'","'"+p.team+"'","'"+escSql(p.teamName)+"'",
    "'https://sleepercdn.com/images/team_logos/nfl/"+p.team.toLowerCase()+".png'","'https://sleepercdn.com/content/nfl/players/thumb/"+p.id+".jpg'",
    p.avg.toFixed(2),p.total.toFixed(2),p.last4.toFixed(2),p.gp,"'"+stamp+"'", "true","'"+stamp+"'"
   ].join(", ")+")").join(",\n");
-  const sql="-- ChalupaFF 2026 Fantasy Playoffs player pool\n-- Source: Sleeper public player database + weekly regular-season stats\n-- Generated: "+stamp+"\n-- Scoring: 0.5 PPR; passing TD 4; INT -1; rush/receiving TD 6; yardage 0.1/yd; fumbles lost -2\n-- Stats through completed Week 12. Last 4 = Weeks 9-12 for each player's games played.\n\ndo $ begin\n  if exists(select 1 from public.fantasy_draft_settings where id and status <> 'lobby') or exists(select 1 from public.fantasy_draft_picks) then\n    raise exception 'Player data can only be refreshed in the lobby before any draft picks are made.';\n  end if;\nend $;\n\nbegin;\nupdate public.fantasy_players set is_playoff_eligible=false, updated_at=now();\ninsert into public.fantasy_players (player_id,full_name,position,team_id,team_abbr,team_name,team_logo_url,headshot_url,avg_ppg,season_points,last4_points,games_played,stats_updated_at,is_playoff_eligible,updated_at)\nvalues\n"+values+"\non conflict (player_id) do update set full_name=excluded.full_name,position=excluded.position,team_id=excluded.team_id,team_abbr=excluded.team_abbr,team_name=excluded.team_name,team_logo_url=excluded.team_logo_url,headshot_url=excluded.headshot_url,avg_ppg=excluded.avg_ppg,season_points=excluded.season_points,last4_points=excluded.last4_points,games_played=excluded.games_played,stats_updated_at=excluded.stats_updated_at,is_playoff_eligible=true,updated_at=now();\ncommit;\n\nselect count(*) as eligible_players from public.fantasy_players where is_playoff_eligible=true;";
+  const sql="-- ChalupaFF 2026 Fantasy Playoffs player pool\n-- Source: Sleeper public player database + weekly regular-season stats\n-- Generated: "+stamp+"\n-- Scoring: 0.5 PPR; passing TD 4; INT -1; rush/receiving TD 6; yardage 0.1/yd; fumbles lost -2\n-- Stats through completed Week 12. Last 4 = Weeks 9-12.\n\ndo $\nbegin\n  if exists(select 1 from public.fantasy_draft_settings where status <> 'lobby') or exists(select 1 from public.fantasy_draft_picks) then\n    raise exception 'Player data can only be refreshed in the lobby before any draft picks are made.';\n  end if;\nend;\n$;\n\nbegin;\nupdate public.fantasy_players set is_playoff_eligible=false, updated_at=now();\ninsert into public.fantasy_players (player_id,full_name,position,team_id,team_abbr,team_name,team_logo_url,headshot_url,avg_ppg,season_points,last4_points,games_played,stats_updated_at,is_playoff_eligible,updated_at)\nvalues\n"+values+"\non conflict (player_id) do update set full_name=excluded.full_name,position=excluded.position,team_id=excluded.team_id,team_abbr=excluded.team_abbr,team_name=excluded.team_name,team_logo_url=excluded.team_logo_url,headshot_url=excluded.headshot_url,avg_ppg=excluded.avg_ppg,season_points=excluded.season_points,last4_points=excluded.last4_points,games_played=excluded.games_played,stats_updated_at=excluded.stats_updated_at,is_playoff_eligible=true,updated_at=now();\ncommit;\n\nselect count(*) as eligible_players from public.fantasy_players where is_playoff_eligible=true;";
   sqlEl.value=sql;download.disabled=false;
-  document.getElementById("summary").textContent=eligible.length+" players loaded from "+teams.length+" projected playoff teams. Stats are current through Week "+lastCompletedWeek+".";
+  const excluded=teamMatched.length-eligible.length;
+  document.getElementById("summary").textContent=eligible.length+" players with nonzero stats loaded; "+excluded+" zero-stat players excluded. Stats are current through Week "+lastCompletedWeek+". Weekly stat records: "+weeklyDiagnostics.map(x=>"W"+x.week+" "+x.players).join(", ")+".";
+
   statusEl.textContent="Success. SQL is ready to download and run in Supabase.";
  }catch(e){statusEl.textContent="Import failed: "+e.message+"\nNo database changes were made. Try again later or report this error.";console.error(e)}
  finally{generate.disabled=false}
