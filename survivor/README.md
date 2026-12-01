@@ -14,7 +14,7 @@ Mobile-first playoff bracket pool for the 2026 NFL season (postseason played in 
 - Live leaderboard, player bracket drill-down, game center, and pick percentages after lock.
 - Supabase Realtime plus 60-second client refresh.
 - ESPN scoreboard sync workflow runs every five minutes and writes game status/scores to Supabase.
-- Admin page for projected seeds and manual game-result corrections.
+- Admin page for member management, admin roles, lockout overrides, projected seeds, and manual game-result corrections.
 - Mobile-first dark navy sports dashboard.
 
 ## Repository and URL
