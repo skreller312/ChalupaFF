@@ -228,26 +228,12 @@ begin
 end; $$;
 
 create or replace function public.reset_fantasy_draft(
-  p_recovery_token text, p_password text
+  p_password text
 ) returns jsonb
-language plpgsql security definer set search_path = public, extensions as $
-declare
-  token_digest text := encode(digest(coalesce(p_recovery_token,''), 'sha256'), 'hex');
-  draft_status text;
+language plpgsql security definer set search_path = public, extensions as $$
 begin
-  -- Only the holder of seat 1 can reset, and the password is checked server-side.
-  if encode(digest(coalesce(p_password,''), 'sha256'), 'hex')
-     <> encode(digest('nuke', 'sha256'), 'hex') then
+  if coalesce(p_password,'') <> 'nuke' then
     raise exception 'Incorrect reset password.';
-  end if;
-
-  select status into draft_status
-    from public.fantasy_draft_settings where id for update;
-  if not exists (
-    select 1 from public.fantasy_draft_seats
-    where seat_number = 1 and token_hash = token_digest
-  ) then
-    raise exception 'Only the commissioner in draft position 1 can reset the draft.';
   end if;
 
   delete from public.fantasy_draft_picks;
@@ -255,7 +241,7 @@ begin
      set status='lobby', started_at=null, updated_at=now()
    where id;
   return jsonb_build_object('status','lobby','picks_cleared',true);
-end; $;
+end; $$;
 
 revoke all on function public.claim_fantasy_draft_seat(integer,text,text) from public;
 revoke all on function public.release_fantasy_draft_seat(integer,text) from public;
