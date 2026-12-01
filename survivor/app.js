@@ -108,21 +108,38 @@
     const games=(live.length?live:up).slice(0,3);
     return '<div class="grid-two"><section><div class="section-head"><div><h2>YOUR CAMPAIGN</h2><p>How your bracket is tracking.</p></div><span class="badge">'+(locked()?"BRACKET LOCKED":"PICKS OPEN")+'</span></div><div class="panel"><div class="stat-pills"><span>POINTS <b>'+me.points+'</b></span><span>CORRECT <b>'+me.correct+'/'+me.finals+'</b></span><span>SUBMITTED <b>'+me.pickCount+'/13</b></span></div><div class="save-row"><p>'+(locked()?"Your bracket is locked. Follow the live race.":"Your picks stay private until lock. Complete all 13 selections.")+'</p><button class="btn btn-save" data-goto="bracket">'+(locked()?"VIEW BRACKET":"MAKE PICKS")+' →</button></div></div><div class="section-head"><div><h2>LEAGUE LEADERS</h2><p>Open a player bracket after lock.</p></div><button class="ghost" data-goto="leaderboard">FULL STANDINGS →</button></div><div class="panel">'+leaderboardTable(5,false)+'</div></section><section><div class="section-head"><div><h2>'+(live.length?"LIVE NOW":"UP NEXT")+'</h2><p>Scores refresh automatically.</p></div><button class="ghost" data-goto="games">ALL GAMES →</button></div><div class="game-list">'+(games.length?games.map(g=>gameCard(g.game_slot)).join(""):'<div class="empty">The playoff schedule will populate as the NFL confirms matchups and kickoff times. The projected field is loaded.</div>')+'</div><div class="section-head"><div><h2>SCORING</h2><p>Points per correct pick.</p></div></div><div class="panel"><div class="stat-pills"><span>WILD CARD <b>1 PT</b></span><span>DIVISIONAL <b>2 PTS</b></span><span>CONFERENCE <b>4 PTS</b></span><span>SUPER BOWL <b>8 PTS</b></span></div><p class="subtle">Tiebreaker: closest prediction of combined Super Bowl points.</p></div></section></div>';
   }
+  function bracketTeamButton(t,selected,disabled,slot){
+    if(!t)return '<div class="visual-team empty-team"><span class="seed">—</span><span class="team-meta"><b>AWAITING WINNER</b><small>Pick previous round</small></span></div>';
+    const active=selected===t.team_id;
+    return '<button type="button" class="visual-team '+(active?'picked':'')+'" data-pick-team="'+slot+'" data-team-id="'+t.team_id+'" '+(disabled?'disabled':'')+'>'+logo(t.team_id,true)+'<span class="seed">#'+(t.seed||'?')+'</span><span class="team-meta"><b>'+esc(t.abbreviation)+'</b><small>'+esc(t.record||t.name)+'</small></span><span class="team-check">'+(active?'✓':'')+'</span></button>';
+  }
+  function bracketGameCard(slot,round,label,conf,uid,own){
+    const selected=pick(uid,slot),opts=candidates(slot,uid),g=game(slot);
+    const disabled=!own||(locked()&&!s.profile?.is_admin);
+    const top=opts[0]||null, bottom=opts[1]||null;
+    const status=g?.status==="final"?(selected===g.winner_team_id?"CORRECT":"FINAL"):"";
+    return '<article class="visual-game '+(selected?'has-pick':'')+'"><div class="visual-game-head"><span>'+esc(label)+'</span><span>+'+POINTS[round]+' PT'+(POINTS[round]===1?'':'S')+'</span></div>'+bracketTeamButton(top,selected,disabled,slot)+ '<div class="visual-divider">VS</div>'+bracketTeamButton(bottom,selected,disabled,slot)+(status?'<div class="visual-game-status">'+status+'</div>':'')+'</article>';
+  }
+  function conferenceBracket(conf,uid,own){
+    const team1=s.teams.find(t=>t.conference===conf&&t.seed===1);
+    const prefix=conf+'_';
+    const wc=[['WC_2_7','2 vs 7'],['WC_3_6','3 vs 6'],['WC_4_5','4 vs 5']];
+    return '<section class="conference-bracket '+conf.toLowerCase()+'"><div class="conference-title"><h3>'+conf+'</h3><span>NO. 1 SEED EARNS A BYE</span></div><div class="conference-columns">'+
+      '<div class="bracket-round-col"><div class="bracket-col-title">WILD CARD</div><div class="bye-card">'+logo(team1?.team_id,true)+'<span><b>#1 '+esc(team1?.abbreviation||'TBD')+'</b><small>FIRST-ROUND BYE</small></span></div>'+wc.map(([suffix,label])=>bracketGameCard(prefix+suffix,1,label,conf,uid,own)).join('')+'</div>'+
+      '<div class="bracket-round-col"><div class="bracket-col-title">DIVISIONAL</div>'+bracketGameCard(prefix+'DIV_TOP',2,'TOP SEED GAME',conf,uid,own)+bracketGameCard(prefix+'DIV_OTHER',2,'WILD CARD WINNERS',conf,uid,own)+'</div>'+
+      '<div class="bracket-round-col"><div class="bracket-col-title">CONFERENCE</div>'+bracketGameCard(prefix+'CHAMP',3,'CHAMPIONSHIP',conf,uid,own)+'</div></div></section>';
+  }
   function bracket(){
     const uid=s.viewUser||s.user.id,own=uid===s.user.id,who=profile(uid);
     if(!own&&!locked())return '<div class="empty">Other players’ brackets stay hidden until the first playoff kickoff.</div>';
-    const groups=[1,2,3,4].map(round=>{
-      const rows=SLOTS.filter(x=>x[1]===round).map(([slot,r,conf,label])=>{
-        const selected=pick(uid,slot),opts=candidates(slot,uid),g=game(slot);
-        const disabled=!own||(locked()&&!s.profile?.is_admin)||!opts.length;
-        const options=opts.map(t=>'<option value="'+t.team_id+'" '+(selected===t.team_id?"selected":"")+'>'+(t.seed?"#"+t.seed+" ":"")+esc(t.name)+'</option>').join("");
-        const status=g?.status==="final"?(selected===g.winner_team_id?"CORRECT":"INCORRECT"):"+"+POINTS[r]+" PTS";
-        return '<div class="pick-row"><div><div class="slot-label">'+esc(label)+'</div><div class="slot-detail">'+esc(conf==="SB"?"Super Bowl LXI":conf+" • "+ROUNDS[r])+'</div></div>'+(own&&!locked()?'<select data-pick="'+slot+'" '+(disabled?"disabled":"")+'><option value="">'+(opts.length?"Select winner…":"Complete previous round first")+'</option>'+options+'</select>':'<div class="team-line">'+(selected?logo(selected,true)+'<span class="team-meta"><b>'+esc(teamName(selected))+'</b><small>'+(team(selected)?.record||"")+'</small></span>':'<span class="subtle">No pick</span>')+'</div>')+'<div class="'+(g?.status==="final"?"pick-status":"pts")+'">'+status+'</div></div>';
-      }).join("");
-      return '<section class="bracket-card"><div class="round-heading"><span class="round-number">'+round+'</span><h3>'+ROUNDS[round]+'</h3><span>+'+POINTS[round]+' POINTS</span></div>'+rows+'</section>';
-    }).join("");
     const be=entry(uid),tie=be?.super_bowl_total??"";
-    return '<div class="section-head"><div><h2>'+(own?"YOUR PLAYOFF BRACKET":esc(who?.display_name||"PLAYER")+"'S BRACKET")+'</h2><p>'+(own?(locked()?"Your selections are final.":"Choose every winner. Complete earlier rounds to unlock later picks."):"Full bracket and results.")+'</p></div><span class="badge">'+(locked()?"LOCKED":"EDITABLE UNTIL KICKOFF")+'</span></div>'+groups+'<section class="panel"><div class="panel-title"><h3>SUPER BOWL TIEBREAKER</h3><span class="badge">CLOSEST WINS</span></div><p class="subtle">Predict the combined points scored by both teams in Super Bowl LXI.</p><div class="pick-row"><div><div class="slot-label">TOTAL COMBINED POINTS</div><div class="slot-detail">Example: 47 points.</div></div>'+(own&&(!locked()||s.profile?.is_admin)?'<input id="superBowlTotal" type="number" min="0" max="120" placeholder="e.g. 47" value="'+esc(tie)+'">':'<b class="pts">'+esc(tie||"—")+'</b>')+'<div class="pts">TIEBREAK</div></div></section>'+(own?'<div class="save-row"><p id="pickSaveMessage">Picks remain private until the lock time.</p><button class="btn btn-save" id="saveBracketBtn" '+(locked()&&!s.profile?.is_admin?"disabled":"")+'>SAVE BRACKET ✓</button></div>':'<button class="ghost" data-goto="leaderboard">← BACK TO STANDINGS</button>');
+    const editable=own&&(!locked()||s.profile?.is_admin);
+    return '<div class="section-head"><div><h2>'+(own?"YOUR PLAYOFF BRACKET":esc(who?.display_name||"PLAYER")+"'S BRACKET")+'</h2><p>'+(own?(locked()?"Your selections are final.":"Select a winner in each matchup. Winners advance as you build your bracket."):"Full bracket and results.")+'</p></div><span class="badge">'+(locked()?"LOCKED":"EDITABLE UNTIL KICKOFF")+'</span></div>'+
+      '<div class="bracket-legend"><span><i class="legend-dot picked-dot"></i> YOUR PICK</span><span><i class="legend-dot"></i> AVAILABLE TEAM</span><span class="subtle">Seeds and teams are current projections, not clinched playoff positions.</span></div>'+
+      '<div class="visual-bracket"><div class="conference-pair">'+conferenceBracket("AFC",uid,own)+conferenceBracket("NFC",uid,own)+'</div>'+
+      '<section class="super-bowl-bracket"><div class="bracket-col-title">SUPER BOWL LXI</div>'+bracketGameCard("SUPER_BOWL",4,"CHAMPIONSHIP GAME","SB",uid,own)+'</section></div>'+
+      '<section class="panel tiebreak-panel"><div class="panel-title"><h3>SUPER BOWL TIEBREAKER</h3><span class="badge">CLOSEST WINS</span></div><p class="subtle">Predict the combined points scored by both teams in Super Bowl LXI.</p><div class="pick-row"><div><div class="slot-label">TOTAL COMBINED POINTS</div><div class="slot-detail">Example: 47 points.</div></div>'+(editable?'<input id="superBowlTotal" type="number" min="0" max="120" placeholder="e.g. 47" value="'+esc(tie)+'">':'<b class="pts">'+esc(tie||"—")+'</b>')+'<div class="pts">TIEBREAK</div></div></section>'+
+      (own?'<div class="save-row"><p id="pickSaveMessage">Picks remain private until the lock time.</p><button class="btn btn-save" id="saveBracketBtn" '+(locked()&&!s.profile?.is_admin?"disabled":"")+'>SAVE BRACKET ✓</button></div>':'<button class="ghost" data-goto="leaderboard">← BACK TO STANDINGS</button>');
   }
   function gamesPage(){
     return '<div class="section-head"><div><h2>PLAYOFF GAME CENTER</h2><p>Live scores, completed results, and league pick percentages.</p></div><span class="badge">AUTO REFRESH</span></div>'+[1,2,3,4].map(r=>'<section class="round-block"><div class="round-heading"><span class="round-number">'+r+'</span><h3>'+ROUNDS[r]+'</h3><span>+'+POINTS[r]+' PTS</span></div><div class="grid-two">'+SLOTS.filter(x=>x[1]===r).map(x=>gameCard(x[0])).join("")+'</div></section>').join("");
@@ -150,6 +167,7 @@
     document.querySelectorAll("[data-goto]").forEach(b=>b.addEventListener("click",()=>setPage(b.dataset.goto)));
     document.querySelectorAll("[data-player]").forEach(b=>b.addEventListener("click",()=>setPage("bracket",b.dataset.player)));
     document.querySelectorAll("[data-pick]").forEach(sel=>sel.addEventListener("change",()=>{const old=s.picks.find(p=>p.user_id===s.user.id&&p.game_slot===sel.dataset.pick);if(old)old.team_id=sel.value;else s.picks.push({user_id:s.user.id,game_slot:sel.dataset.pick,team_id:sel.value});render();}));
+    document.querySelectorAll("[data-pick-team]").forEach(btn=>btn.addEventListener("click",()=>{const slot=btn.dataset.pickTeam,id=btn.dataset.teamId,old=s.picks.find(p=>p.user_id===s.user.id&&p.game_slot===slot);if(old)old.team_id=id;else s.picks.push({user_id:s.user.id,game_slot:slot,team_id:id});render();}));
     $("saveBracketBtn")?.addEventListener("click",saveBracket);
     document.querySelectorAll("[data-save-team]").forEach(b=>b.addEventListener("click",()=>saveTeam(b.dataset.saveTeam)));
     document.querySelectorAll("[data-save-game]").forEach(b=>b.addEventListener("click",()=>saveGame(b.dataset.saveGame)));
