@@ -13,7 +13,7 @@
   ];
   const $ = id => document.getElementById(id);
   const db = window.supabase && window.supabase.createClient(URL,KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
-  const s = {user:null,profile:null,profiles:[],teams:[],games:[],picks:[],entries:[],settings:null,page:"overview",viewUser:null,channel:null,busy:false};
+  const s = {user:null,profile:null,profiles:[],teams:[],games:[],picks:[],pickStatus:[],entries:[],settings:null,page:"overview",viewUser:null,channel:null,busy:false};
   const esc = v => String(v == null ? "" : v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const team = id => s.teams.find(t=>t.team_id===id);
   const game = slot => s.games.find(g=>g.game_slot===slot);
@@ -41,6 +41,7 @@
       ]);
       for(const r of res)if(r.error)throw r.error;
       s.profiles=res[0].data||[];s.teams=res[1].data||[];s.games=res[2].data||[];s.picks=res[3].data||[];s.entries=res[4].data||[];s.settings=res[5].data||null;
+      const statusResult=await db.rpc("get_survivor_pick_status");if(statusResult.error)throw statusResult.error;s.pickStatus=statusResult.data||[];
       s.profile=profile(s.user.id);
       $("adminNav").classList.toggle("hidden",!s.profile?.is_admin);
       $("welcomeText").textContent="Welcome back, "+(s.profile?.display_name||s.user.email.split("@")[0])+". Make every pick count.";
@@ -98,8 +99,18 @@
     if(locked()&&teams.length){const d=distribution(slot);bars=teams.map(t=>{const pct=d.total?Math.round((d.counts[t.team_id]||0)/d.total*100):0;return '<div class="pick-bar">'+logo(t.team_id,true)+'<div class="pick-bar-track"><div class="pick-bar-fill" style="width:'+pct+'%"></div></div><span>'+pct+'%</span></div>';}).join("");}
     return '<article class="game-card"><div class="game-card-top"><span>'+esc(ROUNDS[round])+' • '+esc(slot.replaceAll("_"," "))+'</span><span class="game-state">'+stateLabel+'</span></div><div class="game-match"><div class="game-team">'+(home?logo(home.team_id,true):'')+'<span class="team-name">'+esc(home?.abbreviation||"TBD")+'<small class="subtle">'+esc(home?.name||"Matchup pending")+'</small></span></div><strong class="game-score">'+score+'</strong><div class="game-team away"><span class="team-name">'+esc(away?.abbreviation||"TBD")+'<small class="subtle">'+esc(away?.name||"Matchup pending")+'</small></span>'+(away?logo(away.team_id,true):'')+'</div></div><div class="game-foot"><span>'+(g?.kickoff_at?ctDate(g.kickoff_at):"Kickoff TBD")+'</span><span>'+(g?.winner_team_id?"Winner: "+esc(teamName(g.winner_team_id)):locked()?"Picks revealed":"Picks hidden")+'</span></div>'+bars+'</article>';
   }
+  function poolTable(limit,full){
+    const counts=new Map(s.pickStatus.map(x=>[x.user_id,Number(x.picks_submitted)||0]));
+    const rows=s.profiles.map(p=>Object.assign({},p,{submitted:counts.get(p.user_id)||0}))
+      .sort((a,b)=>(b.submitted===13?1:0)-(a.submitted===13?1:0)||b.submitted-a.submitted||a.display_name.localeCompare(b.display_name));
+    return '<div class="pool-summary"><b>'+s.profiles.length+'</b><span>PLAYERS JOINED</span><b>'+rows.filter(p=>p.submitted===13).length+'</b><span>BRACKETS COMPLETE</span></div>'+
+      '<table class="leader-table pool-table"><thead><tr><th>PLAYER</th><th>PICKS</th><th>STATUS</th></tr></thead><tbody>'+
+      rows.slice(0,limit).map(p=>'<tr><td><span class="player-name">'+esc(p.display_name)+' '+(p.user_id===s.user.id?'<span class="badge">YOU</span>':'')+'</span></td><td class="pool-count">'+p.submitted+'/13</td><td><span class="pick-status '+(p.submitted===13?'complete':p.submitted>0?'progress':'not-started')+'">'+(p.submitted===13?'COMPLETE':p.submitted>0?'IN PROGRESS':'NOT STARTED')+'</span></td></tr>').join('')+
+      '</tbody></table>'+(rows.length>limit?'<p class="subtle">Showing '+limit+' of '+rows.length+' players.</p>':'')+
+      '<p class="subtle pool-privacy">Team selections and tiebreaker predictions remain private until the bracket locks.</p>';
+  }
   function leaderboardTable(limit,full){
-    if(!locked())return '<div class="empty">Everyone’s picks and standings unlock together at the first playoff kickoff.</div>';
+    if(!locked())return poolTable(limit,full);
     const rows=standings().slice(0,limit);
     return '<table class="leader-table"><thead><tr><th>RANK</th><th>PLAYER</th><th>RECORD</th><th style="text-align:right">PTS</th></tr></thead><tbody>'+rows.map((p,i)=>'<tr class="clickable" data-player="'+p.user_id+'"><td><span class="rank '+(i===0?"first":"")+'">'+(full?String(i+1).padStart(2,"0"):i+1)+'</span></td><td><span class="player-name">'+esc(p.display_name)+' '+(p.user_id===s.user.id?'<span class="badge">YOU</span>':'')+'</span></td><td class="subtle">'+p.correct+'/'+p.finals+'</td><td class="points">'+p.points+'</td></tr>').join("")+'</tbody></table>';
   }
@@ -145,7 +156,7 @@
     return '<div class="section-head"><div><h2>PLAYOFF GAME CENTER</h2><p>Live scores, completed results, and league pick percentages.</p></div><span class="badge">AUTO REFRESH</span></div>'+[1,2,3,4].map(r=>'<section class="round-block"><div class="round-heading"><span class="round-number">'+r+'</span><h3>'+ROUNDS[r]+'</h3><span>+'+POINTS[r]+' PTS</span></div><div class="grid-two">'+SLOTS.filter(x=>x[1]===r).map(x=>gameCard(x[0])).join("")+'</div></section>').join("");
   }
   function leaderboardPage(){
-    if(!locked())return '<div class="section-head"><div><h2>LEADERBOARD</h2><p>Standings unlock when all brackets are sealed.</p></div></div><div class="empty">Picks and brackets remain private until January 16, 2027 at 12:00 PM Central.</div>';
+    if(!locked())return '<div class="section-head"><div><h2>LEAGUE ROSTER</h2><p>Everyone who has joined the pool and their bracket submission progress.</p></div><span class="badge">'+s.profiles.length+' JOINED</span></div><div class="panel">'+poolTable(s.profiles.length,true)+'</div>';
     const rows=standings(),sb=game("SUPER_BOWL");
     return '<div class="section-head"><div><h2>LEAGUE LEADERBOARD</h2><p>Tap any player to open their full bracket.</p></div><span class="badge live">LIVE STANDINGS</span></div><div class="panel"><table class="leader-table"><thead><tr><th>RANK</th><th>PLAYER</th><th>RECORD</th><th>POINTS</th><th>TIEBREAK</th></tr></thead><tbody>'+rows.map((p,i)=>'<tr class="clickable" data-player="'+p.user_id+'"><td><span class="rank '+(i===0?"first":"")+'">'+String(i+1).padStart(2,"0")+'</span></td><td><span class="player-name">'+esc(p.display_name)+' '+(p.user_id===s.user.id?'<span class="badge">YOU</span>':'')+'</span></td><td class="subtle">'+p.correct+'-'+(p.finals-p.correct)+'</td><td class="points">'+p.points+'</td><td class="subtle">'+(p.distance!=null?p.distance+" pts off":(p.entry?.super_bowl_total!=null?p.entry.super_bowl_total+" predicted":"—"))+'</td></tr>').join("")+'</tbody></table><p class="subtle">'+(sb?.status==="final"?"Tiebreaker is distance from actual combined Super Bowl points.":"Tiebreaker prediction shown until the Super Bowl is final.")+'</p></div>';
   }
