@@ -4,3 +4,42 @@
 .member-row input{min-width:0}
 .member-row button{white-space:nowrap}
 @media(max-width:540px){.member-row{grid-template-columns:minmax(0,1fr) 48px 48px 82px;gap:5px}.member-row button{font-size:9px;padding:7px 4px}}
+
+/* Visual NFL playoff bracket */
+.bracket-legend{display:flex;align-items:center;gap:18px;flex-wrap:wrap;margin:0 0 14px;color:#9db1c4;font:800 8px Inter;letter-spacing:.1em}
+.legend-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#60788d;margin-right:5px}.picked-dot{background:var(--lime);box-shadow:0 0 8px #b9f36a88}
+.visual-bracket{border:1px solid #244158;border-radius:15px;padding:14px;background:linear-gradient(145deg,#0a1928,#081522);overflow:hidden}
+.conference-pair{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.conference-bracket{min-width:0;border:1px solid #244158;border-radius:12px;padding:12px;background:#0d1d2d}
+.conference-title{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #29445d;padding:2px 2px 10px;margin-bottom:10px}
+.conference-title h3{font:900 23px Barlow Condensed;margin:0;letter-spacing:.08em;color:var(--cyan)}
+.nfc .conference-title h3{color:var(--lime)}
+.conference-title span,.bracket-col-title{font:800 8px Inter;letter-spacing:.12em;color:var(--muted)}
+.conference-columns{display:grid;grid-template-columns:1.08fr 1fr .9fr;gap:9px;align-items:start}
+.bracket-round-col{display:flex;flex-direction:column;gap:9px;min-width:0}
+.bracket-col-title{text-align:center;padding:5px 2px;border-radius:5px;background:#142b40;margin-bottom:2px}
+.bye-card{display:flex;align-items:center;gap:7px;padding:8px 6px;border:1px dashed #55718a;border-radius:8px;background:#10263a;min-height:52px}
+.bye-card img{width:25px;height:25px;object-fit:contain}.bye-card b,.bye-card small{display:block}.bye-card b{font-size:10px}.bye-card small{font-size:7px;color:var(--gold);font-weight:800;letter-spacing:.08em}
+.visual-game{border:1px solid #29465f;border-radius:8px;background:#091827;padding:7px 6px;min-width:0;position:relative}
+.visual-game.has-pick{border-color:#72964b;box-shadow:inset 0 0 0 1px #b9f36a22}
+.visual-game-head{display:flex;justify-content:space-between;gap:4px;color:#829bb1;font:800 7px Inter;letter-spacing:.06em;margin-bottom:6px}
+.visual-game-head span:last-child{color:var(--gold);white-space:nowrap}
+.visual-team{width:100%;display:flex;align-items:center;gap:4px;padding:6px 3px;border:1px solid transparent;border-radius:6px;background:#102337;color:var(--text);text-align:left;min-width:0}
+.visual-team:not(:disabled):hover{border-color:#4d7897;background:#17334a}
+.visual-team.picked{border-color:var(--lime);background:#1b3428}
+.visual-team:disabled{cursor:default;opacity:.9}
+.visual-team img{width:20px;height:20px;object-fit:contain;flex:none}
+.visual-team .seed{font:800 8px Barlow Condensed;color:#8ca4b8;flex:none}
+.visual-team .team-meta{min-width:0;flex:1}
+.visual-team .team-meta b{font:800 9px Inter;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.visual-team .team-meta small{font:600 7px Inter;color:#91a7ba;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.team-check{color:var(--lime);font-weight:900;font-size:12px;flex:none}
+.visual-divider{text-align:center;font:800 7px Inter;color:#60788d;padding:2px}
+.visual-game-status{text-align:right;color:var(--lime);font:800 7px Inter;letter-spacing:.1em;margin-top:4px}
+.empty-team{opacity:.45;cursor:default}
+.super-bowl-bracket{max-width:370px;margin:18px auto 2px;padding:12px;border:1px solid #6a5a34;border-radius:11px;background:linear-gradient(145deg,#292317,#121c27)}
+.super-bowl-bracket>.bracket-col-title{color:var(--gold);background:#493a20}
+.super-bowl-bracket .visual-game{border-color:#806b3b}
+.tiebreak-panel{margin-top:14px}
+@media(max-width:900px){.conference-pair{grid-template-columns:1fr}.conference-columns{grid-template-columns:1fr 1fr 1fr}.conference-bracket{padding:10px}}
+@media(max-width:560px){.visual-bracket{padding:7px}.conference-bracket{padding:7px}.conference-columns{grid-template-columns:1fr 1fr;gap:7px}.bracket-round-col:last-child{grid-column:1/-1}.bracket-round-col:last-child .visual-game{max-width:50%;margin:0 auto;width:100%}.visual-team{gap:3px;padding:5px 2px}.visual-team img{width:17px;height:17px}.visual-team .team-meta b{font-size:8px}.visual-team .team-meta small{font-size:6px}.conference-title span{font-size:7px}.bracket-col-title{font-size:7px}}
