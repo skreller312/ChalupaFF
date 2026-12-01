@@ -227,14 +227,44 @@ begin
     'seat_number',seat,'player_id',p_player_id,'roster_slot',slot_name);
 end; $$;
 
+create or replace function public.reset_fantasy_draft(
+  p_recovery_token text, p_password text
+) returns jsonb
+language plpgsql security definer set search_path = public, extensions as $
+declare
+  token_digest text := encode(digest(coalesce(p_recovery_token,''), 'sha256'), 'hex');
+  draft_status text;
+begin
+  -- Only the holder of seat 1 can reset, and the password is checked server-side.
+  if encode(digest(coalesce(p_password,''), 'sha256'), 'hex')
+     <> encode(digest('nuke', 'sha256'), 'hex') then
+    raise exception 'Incorrect reset password.';
+  end if;
+
+  select status into draft_status
+    from public.fantasy_draft_settings where id for update;
+  if not exists (
+    select 1 from public.fantasy_draft_seats
+    where seat_number = 1 and token_hash = token_digest
+  ) then
+    raise exception 'Only the commissioner in draft position 1 can reset the draft.';
+  end if;
+
+  delete from public.fantasy_draft_picks;
+  update public.fantasy_draft_settings
+     set status='lobby', started_at=null, updated_at=now()
+   where id;
+  return jsonb_build_object('status','lobby','picks_cleared',true);
+end; $;
+
 revoke all on function public.claim_fantasy_draft_seat(integer,text,text) from public;
 revoke all on function public.release_fantasy_draft_seat(integer,text) from public;
 revoke all on function public.start_fantasy_draft(text) from public;
-revoke all on function public.make_fantasy_draft_pick(text,text) from public;
+revoke all on function public.make_fantasy_draft_pick(text,text) from public;\nrevoke all on function public.reset_fantasy_draft(text,text) from public;
 grant execute on function public.claim_fantasy_draft_seat(integer,text,text) to anon, authenticated;
 grant execute on function public.release_fantasy_draft_seat(integer,text) to anon, authenticated;
 grant execute on function public.start_fantasy_draft(text) to anon, authenticated;
-grant execute on function public.make_fantasy_draft_pick(text,text) to anon, authenticated;
+grant execute on function public.make_fantasy_draft_pick(text,text) to anon, authenticated;\ngrant execute on function public.reset_fantasy_draft(text,text) to anon, authenticated;
 
 do $$
 begin
