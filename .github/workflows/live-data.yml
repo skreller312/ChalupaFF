@@ -15,7 +15,6 @@ permissions:
   id-token: write
   actions: write
 
-
 jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
@@ -60,17 +59,3 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v5
-
-# ChalupaFF manual restart 2026-10-04T17:16:44.288Z
-
-      - name: Wait before next refresh
-        if: ${{ always() }}
-        run: sleep 270
-
-      - name: Start next refresh
-        if: ${{ always() }}
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh workflow run live-data.yml --repo "${{ github.repository }}" --ref main
-
-# ChalupaFF continuous chain + watchdog 2026-10-04
