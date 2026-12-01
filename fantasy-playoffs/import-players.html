@@ -49,17 +49,20 @@ generate.addEventListener("click",async()=>{
     if(id.startsWith("TEAM_"))return;
     (statsByPlayer[id]??={})[i+1]=s||{};
   }));
-  const eligible=Object.values(players||{}).filter(p=>
-    p&&p.player_id&&teamNames[p.team]&&["QB","RB","WR","TE"].includes(p.position)&&p.active!==false&&p.status!=="Retired"
-  ).map(p=>{
+  const eligible=Object.values(players||{}).filter(p=>{
+    if(!p||!p.player_id||!["QB","RB","WR","TE"].includes(p.position)||p.active===false||p.status==="Retired")return false;
+    const code=p.team==="LAR"?"LA":p.team==="JAC"?"JAX":p.team==="WSH"?"WAS":p.team;
+    return !!teamNames[code];
+  }).map(p=>{
     const id=String(p.player_id),s=scoreSql(p,statsByPlayer[id]||{});
-    return {id,name:[p.first_name,p.last_name].filter(Boolean).join(" ")||p.full_name||"Unknown",pos:p.position,team:p.team,teamName:teamNames[p.team],...s};
+    const team=p.team==="LAR"?"LA":p.team==="JAC"?"JAX":p.team==="WSH"?"WAS":p.team;
+    return {id,name:[p.first_name,p.last_name].filter(Boolean).join(" ")||p.full_name||"Unknown",pos:p.position,team,teamName:teamNames[team],...s};
   }).sort((a,b)=>a.team.localeCompare(b.team)||a.pos.localeCompare(b.pos)||a.name.localeCompare(b.name));
   if(eligible.length<44)throw new Error("Only "+eligible.length+" players matched. Import cancelled; do not run an incomplete pool.");
   const stamp=new Date().toISOString();
   const values=eligible.map(p=>"("+[
    "'"+escSql(p.id)+"'","'"+escSql(p.name)+"'","'"+p.pos+"'","'"+p.team+"'","'"+p.team+"'","'"+escSql(p.teamName)+"'",
-   "'https://sleepercdn.com/images/team_logos/"+p.team.toLowerCase()+".png'","'https://sleepercdn.com/content/nfl/players/thumb/"+p.id+".jpg'",
+   "'https://sleepercdn.com/images/team_logos/nfl/"+p.team.toLowerCase()+".png'","'https://sleepercdn.com/content/nfl/players/thumb/"+p.id+".jpg'",
    p.avg.toFixed(2),p.total.toFixed(2),p.last4.toFixed(2),p.gp,"'"+stamp+"'", "true","'"+stamp+"'"
   ].join(", ")+")").join(",\n");
   const sql="-- ChalupaFF 2026 Fantasy Playoffs player pool\n-- Source: Sleeper public player database + weekly regular-season stats\n-- Generated: "+stamp+"\n-- Scoring: 0.5 PPR; passing TD 4; INT -1; rush/receiving TD 6; yardage 0.1/yd; fumbles lost -2\n-- Stats through completed Week 12. Last 4 = Weeks 9-12 for each player's games played.\n\nbegin;\nupdate public.fantasy_players set is_playoff_eligible=false, updated_at=now();\ninsert into public.fantasy_players (player_id,full_name,position,team_id,team_abbr,team_name,team_logo_url,headshot_url,avg_ppg,season_points,last4_points,games_played,stats_updated_at,is_playoff_eligible,updated_at)\nvalues\n"+values+"\non conflict (player_id) do update set full_name=excluded.full_name,position=excluded.position,team_id=excluded.team_id,team_abbr=excluded.team_abbr,team_name=excluded.team_name,team_logo_url=excluded.team_logo_url,headshot_url=excluded.headshot_url,avg_ppg=excluded.avg_ppg,season_points=excluded.season_points,last4_points=excluded.last4_points,games_played=excluded.games_played,stats_updated_at=excluded.stats_updated_at,is_playoff_eligible=true,updated_at=now();\ncommit;\n\nselect count(*) as eligible_players from public.fantasy_players where is_playoff_eligible=true;";
