@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#07111f">
+  <meta name="description" content="NFL Playoff Survivor — pick every game, climb the leaderboard, claim the crown.">
+  <title>Playoff Survivor | ChalupaFF</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800;900&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+  <div class="ambient ambient-one"></div><div class="ambient ambient-two"></div>
+  <header class="topbar">
+    <a class="brand" href="#" aria-label="Playoff Survivor home"><span class="brand-mark">S</span><span>PLAYOFF<span class="brand-light">SURVIVOR</span><small>CHALUPAFF • 2026 SEASON</small></span></a>
+    <div class="top-actions"><span id="connectionStatus" class="connection"><i></i> CONNECTING</span><button id="signOutBtn" class="ghost hidden">Sign out</button></div>
+  </header>
+
+  <main class="shell">
+    <section id="authView" class="auth-layout">
+      <div class="auth-hero">
+        <p class="kicker">THE ROAD TO SUPER BOWL LXI</p>
+        <h1>PICK. PROVE.<br><em>DOMINATE.</em></h1>
+        <p>One bracket. Thirteen games. One champion.</p>
+        <div class="auth-stats"><div><b>1–2–4–8</b><span>ROUND SCORING</span></div><div><b>13</b><span>PLAYOFF GAMES</span></div><div><b>1</b><span>LEAGUE CHAMP</span></div></div>
+      </div>
+      <section class="auth-card">
+        <div class="auth-tabs"><button class="auth-tab active" data-auth="login">LOG IN</button><button class="auth-tab" data-auth="signup">CREATE ACCOUNT</button></div>
+        <form id="loginForm" class="auth-form">
+          <label>Email<input id="loginEmail" type="email" autocomplete="email" required placeholder="you@example.com"></label>
+          <label>Password<input id="loginPassword" type="password" autocomplete="current-password" required placeholder="Your password"></label>
+          <button class="btn btn-primary" type="submit">ENTER THE LEAGUE <span>→</span></button>
+          <p id="loginMessage" class="form-message" role="status"></p>
+        </form>
+        <form id="signupForm" class="auth-form hidden">
+          <label>Display name<input id="signupName" type="text" minlength="2" maxlength="24" autocomplete="nickname" required placeholder="What should the league call you?"></label>
+          <label>Email<input id="signupEmail" type="email" autocomplete="email" required placeholder="you@example.com"></label>
+          <label>Password<input id="signupPassword" type="password" minlength="8" autocomplete="new-password" required placeholder="At least 8 characters"></label>
+          <button class="btn btn-primary" type="submit">JOIN THE LEAGUE <span>→</span></button>
+          <p class="security-note">Passwords are securely hashed and managed by Supabase Auth. We never store or display your plaintext password. Use a unique password you don't use elsewhere.</p>
+          <p id="signupMessage" class="form-message" role="status"></p>
+        </form>
+      </section>
+    </section>
+
+    <section id="appView" class="hidden">
+      <section class="welcome-row">
+        <div><p class="kicker">WELCOME TO THE POSTSEASON</p><h1>THE ROAD TO <em>GLORY.</em></h1><p id="welcomeText" class="muted">Your bracket. Your call.</p></div>
+        <div class="lock-card"><span class="lock-label">BRACKET LOCKS IN</span><strong id="countdown">--d --h --m</strong><small id="lockDate">JAN 16 • 12:00 PM CT</small></div>
+      </section>
+
+      <section class="hero-strip">
+        <div class="hero-copy"><span class="pill">2026 NFL PLAYOFFS</span><h2>EVERY PICK<br>COUNTS.</h2><p>Get your bracket in before kickoff. Then watch the leaderboard move.</p></div>
+        <div class="hero-ball" aria-hidden="true"><div class="ball-seams"></div><span>🏈</span></div>
+        <div class="hero-score"><span>ROUND POINTS</span><div><b>1</b><b>2</b><b>4</b><b>8</b></div><small>WILD CARD → SUPER BOWL</small></div>
+      </section>
+
+      <nav class="main-nav" aria-label="League navigation">
+        <button class="nav-btn active" data-page="overview">OVERVIEW</button>
+        <button class="nav-btn" data-page="bracket">MY BRACKET</button>
+        <button class="nav-btn" data-page="games">GAME CENTER</button>
+        <button class="nav-btn" data-page="leaderboard">LEADERBOARD</button>
+        <button id="adminNav" class="nav-btn hidden" data-page="admin">ADMIN</button>
+      </nav>
+      <div id="pageContent" aria-live="polite"></div>
+      <footer class="app-footer"><span>CHALUPAFF</span><span>BUILT FOR THE BRAGGING RIGHTS.</span><span id="lastUpdated">Waiting for live data…</span></footer>
+    </section>
+  </main>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="app.js"></script>
+</body>
+</html>

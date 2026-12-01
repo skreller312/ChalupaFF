@@ -1,0 +1,26 @@
+name: Sync NFL playoff survivor scores
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nfl-survivor-score-sync
+  cancel-in-progress: true
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Sync ESPN postseason scoreboard to Supabase
+        env:
+          SUPABASE_URL: https://doiphqcqtpplllosnwnb.supabase.co
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: node survivor/sync-scores.mjs
