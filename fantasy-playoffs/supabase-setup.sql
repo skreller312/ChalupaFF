@@ -123,7 +123,7 @@ end; $$;
 drop function if exists public.start_fantasy_draft();
 
 create or replace function public.start_fantasy_draft(p_recovery_token text)
-returns jsonb language plpgsql security definer set search_path = public, extensions as $
+returns jsonb language plpgsql security definer set search_path = public, extensions as $$
 declare
   claimed integer;
   token_digest text := encode(digest(coalesce(p_recovery_token,''), 'sha256'), 'hex');
@@ -142,7 +142,7 @@ begin
   end if;
   update public.fantasy_draft_settings set status='drafting', started_at=now(), updated_at=now() where id;
   return jsonb_build_object('status','drafting');
-end; $;
+end; $$;
 
 create or replace function public.make_fantasy_draft_pick(
   p_recovery_token text, p_player_id text
