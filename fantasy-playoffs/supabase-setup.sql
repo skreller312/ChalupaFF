@@ -246,11 +246,13 @@ end; $$;
 revoke all on function public.claim_fantasy_draft_seat(integer,text,text) from public;
 revoke all on function public.release_fantasy_draft_seat(integer,text) from public;
 revoke all on function public.start_fantasy_draft(text) from public;
-revoke all on function public.make_fantasy_draft_pick(text,text) from public;\nrevoke all on function public.reset_fantasy_draft(text) from public;
+revoke all on function public.make_fantasy_draft_pick(text,text) from public;
+revoke all on function public.reset_fantasy_draft(text) from public;
 grant execute on function public.claim_fantasy_draft_seat(integer,text,text) to anon, authenticated;
 grant execute on function public.release_fantasy_draft_seat(integer,text) to anon, authenticated;
 grant execute on function public.start_fantasy_draft(text) to anon, authenticated;
-grant execute on function public.make_fantasy_draft_pick(text,text) to anon, authenticated;\ngrant execute on function public.reset_fantasy_draft(text) to anon, authenticated;
+grant execute on function public.make_fantasy_draft_pick(text,text) to anon, authenticated;
+grant execute on function public.reset_fantasy_draft(text) to anon, authenticated;
 
 do $$
 begin
