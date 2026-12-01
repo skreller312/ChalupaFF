@@ -13,15 +13,16 @@ A separate four-manager NFL playoff fantasy draft app. It lives at `/fantasy-pla
 - A player may only be drafted once globally.
 - Live updates use Supabase Realtime.
 - The interface is responsive/mobile-first and keeps draft board, player pool, and roster on one page.
-- Stats columns are present, but player data and live scoring are explicitly placeholders until a verified provider/feed is connected.
+- Player identity and 2026 regular-season half-PPR stats are imported from Sleeper using the standalone import utility; playoff projections and live scoring are not yet connected.
 - Scoring reference: The Vinegar Touchers' 2026 Sleeper scoring settings (0.5 PPR, 4-point passing TD).
 
 ## Setup
 
 1. Run `supabase-setup.sql` in the SQL Editor of Supabase project `insrrawshfbqyjkwgcos`.
-2. The draft page can launch before player data is ready. Until `fantasy_players` is populated, the page displays a clearly labeled placeholder and managers can claim their seats, but the draft cannot start. Populate `fantasy_players` with the eligible playoff player pool and stats when ready.
-3. Open `https://skreller312.github.io/ChalupaFF/fantasy-playoffs/`.
-4. Managers claim positions 1–4. Once all four seats and at least 44 eligible players are present, the start button appears.
+2. Open `https://skreller312.github.io/ChalupaFF/fantasy-playoffs/import-players.html` and click **Fetch Player Data**. The utility reads Sleeper's public NFL player database and 2026 weekly stats, then generates a SQL import file for the current projected 14-team playoff field. Download the SQL and run it in the existing Supabase SQL Editor. It does not need a Supabase secret key and does not write to the database directly.
+3. The importer uses the Week 13 playoff picture as of December 1, 2026, with standings through Week 12. It calculates half-PPR season points, PPG, games played, and each player's last four played games. Refresh the import as the playoff picture changes.
+4. Open `https://skreller312.github.io/ChalupaFF/fantasy-playoffs/`.
+5. Managers claim positions 1–4. Once all four seats and at least 44 eligible players are present, the start button appears.
 
 The browser uses the existing public Supabase publishable key. Never put a Supabase service-role/secret key in frontend code.
 
@@ -41,4 +42,4 @@ Sleeper's league scoring settings are stored as the reference scoring JSON in th
 
 ## Current implementation stage
 
-Initial responsive draft-room frontend, anonymous seat-claim flow, live state subscriptions, and server-side transactional draft RPCs are scaffolded. The player-pool ingestion pipeline and end-to-end testing remain before the draft is ready to use.
+Responsive draft-room frontend, anonymous seat-claim flow, live state subscriptions, server-side transactional draft RPCs, and a Sleeper-to-SQL player import utility are in place. Verify the import and complete end-to-end testing before draft day.
