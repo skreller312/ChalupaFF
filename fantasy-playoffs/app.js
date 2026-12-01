@@ -4,7 +4,7 @@
   const STORAGE_KEY = "chalupaff_fantasy_draft_v1";
   const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
   const $ = id => document.getElementById(id);
-  const state = { settings:null,seats:[],players:[],picks:[],mySeat:null,token:null,selectedSeat:null,channel:null };
+  const state = { settings:null,seats:[],players:[],picks:[],mySeat:null,token:null,selectedSeat:null,channel:null,playerSort:"full_name",playerSortDir:1 };
   const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const notify = message => { $("toast").textContent=message; $("toast").classList.add("show"); clearTimeout(notify.timer); notify.timer=setTimeout(()=>$("toast").classList.remove("show"),3200); };
   const slots = ["QB1","QB2","RB1","RB2","RB3","WR1","WR2","WR3","TE1","TE2","FLEX"];
@@ -75,6 +75,21 @@
     const search=$("playerSearch").value.trim().toLowerCase(),pos=$("positionFilter").value,team=$("teamFilter").value;
     const available=state.players.filter(p=>!drafted(p.player_id));
     const filtered=available.filter(p=>(!search||p.full_name.toLowerCase().includes(search)||p.team_abbr.toLowerCase().includes(search))&&(!pos||p.position===pos)&&(!team||p.team_id===team));
+    const sortKey=state.playerSort;
+    filtered.sort((a,b)=>{
+      const av=a[sortKey],bv=b[sortKey];
+      const cmp=sortKey==="full_name"||sortKey==="team_abbr"||sortKey==="position"
+        ? String(av??"").localeCompare(String(bv??""))
+        : (Number(av)||0)-(Number(bv)||0);
+      return cmp*state.playerSortDir;
+    });
+    document.querySelectorAll("[data-player-sort]").forEach(el=>{
+      const active=el.dataset.playerSort===sortKey;
+      el.classList.toggle("sorted",active);
+      el.setAttribute("aria-sort",active?(state.playerSortDir===1?"ascending":"descending"):"none");
+      const arrow=el.querySelector(".sort-arrow");
+      if(arrow)arrow.textContent=active?(state.playerSortDir===1?"↑":"↓"):"↕";
+    });
     $("availableCount").textContent=available.length+" AVAILABLE";
     const teams=[...new Map(state.players.map(p=>[p.team_id,{id:p.team_id,name:p.team_name,abbr:p.team_abbr}])).values()].sort((a,b)=>a.name.localeCompare(b.name));
     const current= $("teamFilter").value;
@@ -124,6 +139,12 @@
   document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll("[data-tab]").forEach(x=>x.classList.toggle("active",x===b));$("draftTab").classList.toggle("hidden",b.dataset.tab!=="draft");$("scoringTab").classList.toggle("hidden",b.dataset.tab!=="scoring");}));
   $("claimForm").addEventListener("submit",claim);$("releaseSeat").addEventListener("click",release);$("startDraft").addEventListener("click",start);
   ["playerSearch","positionFilter","teamFilter"].forEach(id=>$(id).addEventListener(id==="playerSearch"?"input":"change",renderPlayers));
+  document.querySelectorAll("[data-player-sort]").forEach(el=>el.addEventListener("click",()=>{
+    const key=el.dataset.playerSort;
+    if(state.playerSort===key)state.playerSortDir*=-1;
+    else{state.playerSort=key;state.playerSortDir=1;}
+    renderPlayers();
+  }));
   restoreClaim();renderScoring();
   load().then(()=>{ $("setupNotice").classList.add("hidden"); subscribe(); }).catch(e=>{connection(false);$("setupNotice").classList.remove("hidden");$("setupNotice").textContent="DATABASE SETUP REQUIRED — run fantasy-playoffs/supabase-setup.sql in the ChalupaFF Supabase project to activate seat claims and live draft-room sync. "+e.message;notify("Draft room database setup is not complete.");});
   setInterval(()=>load().catch(()=>connection(false)),30000);
