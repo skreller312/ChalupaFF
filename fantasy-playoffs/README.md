@@ -4,11 +4,12 @@ A separate four-manager NFL playoff fantasy draft app. It lives at `/fantasy-pla
 
 ## Draft specification
 
-- Four fixed draft positions (1–4), claimed by display name; no account/login.
+- Four fixed draft positions (1–4), claimed by display name; no account/login. Position 1 is the commissioner and starts the draft.
 - Snake draft, 11 rounds, 44 total selections.
 - Unlimited pick time; no automatic picks and no trades.
-- Roster: 2 QB, 3 RB, 3 WR, 2 TE, 1 FLEX (RB/WR/TE).
+- Roster: 2 QB, 3 RB, 3 WR, 2 TE, 1 FLEX (RB/WR/TE). FLEX is the only overflow slot: once used, no position can exceed its base limit.
 - A manager may draft only one player from any NFL team.
+- Position limits and the single FLEX slot are enforced transactionally by Supabase; the browser also disables invalid picks.
 - A player may only be drafted once globally.
 - Live updates use Supabase Realtime.
 - The interface is responsive/mobile-first and keeps draft board, player pool, and roster on one page.
