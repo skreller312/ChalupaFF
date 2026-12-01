@@ -13,13 +13,13 @@ A separate four-manager NFL playoff fantasy draft app. It lives at `/fantasy-pla
 - A player may only be drafted once globally.
 - Live updates use Supabase Realtime.
 - The interface is responsive/mobile-first and keeps draft board, player pool, and roster on one page.
-- Stats shown: season PPG, season points, and combined points from the player's last four games.
+- Stats columns are present, but player data and live scoring are explicitly placeholders until a verified provider/feed is connected.
 - Scoring reference: The Vinegar Touchers' 2026 Sleeper scoring settings (0.5 PPR, 4-point passing TD).
 
 ## Setup
 
 1. Run `supabase-setup.sql` in the SQL Editor of Supabase project `insrrawshfbqyjkwgcos`.
-2. Populate `fantasy_players` with the eligible playoff player pool and the three fantasy-stat fields.
+2. The draft page can launch before player data is ready. Until `fantasy_players` is populated, the page displays a clearly labeled placeholder and managers can claim their seats, but the draft cannot start. Populate `fantasy_players` with the eligible playoff player pool and stats when ready.
 3. Open `https://skreller312.github.io/ChalupaFF/fantasy-playoffs/`.
 4. Managers claim positions 1–4. Once all four seats and at least 44 eligible players are present, the start button appears.
 
