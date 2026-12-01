@@ -28,7 +28,7 @@ This is a separate app directory and does not modify the existing ChalupaFF dash
 ## Supabase setup
 
 Uses the existing ChalupaFF Supabase project:
-https://doiphqcqtpplllosnwnb.supabase.co
+https://insrrawshfbqyjkwgcos.supabase.co
 
 1. Open Supabase Dashboard → SQL Editor.
 2. Run the complete supabase-setup.sql script in this directory.
