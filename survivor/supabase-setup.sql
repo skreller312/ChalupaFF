@@ -2,6 +2,7 @@
 -- Run once in Supabase SQL Editor for project doiphqcqtpplllosnwnb.
 -- Passwords are managed by Supabase Auth (bcrypt hashing); never store plaintext passwords.
 
+create schema if not exists extensions;
 create extension if not exists pgcrypto with schema extensions;
 
 create table if not exists public.profiles (
