@@ -57,3 +57,11 @@
 .pick-status.not-started{background:#263545;color:#a6b8c8}
 .pool-privacy{margin:13px 0 0}
 @media(max-width:540px){.pool-table th,.pool-table td{padding:9px 3px}.pick-status{font-size:7px;padding:4px 5px}}
+
+/* Leaderboard champion pick */
+.champion-hidden{display:inline-grid;place-items:center;width:25px;height:25px;border:1px solid #486078;border-radius:50%;color:var(--gold);font:900 16px Barlow Condensed;background:#172a3b}
+.champion-cell{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.champion-cell img{width:23px;height:23px;object-fit:contain}
+.champion-cell b{font:800 10px Inter;color:var(--text)}
+.champion-missing{color:var(--muted)}
+@media(max-width:540px){.champion-cell img{width:19px;height:19px}.champion-hidden{width:22px;height:22px}}
