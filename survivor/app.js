@@ -143,7 +143,7 @@
     document.querySelectorAll(".nav-btn").forEach(b=>b.classList.toggle("active",b.dataset.page===s.page));
     document.querySelectorAll("[data-goto]").forEach(b=>b.addEventListener("click",()=>setPage(b.dataset.goto)));
     document.querySelectorAll("[data-player]").forEach(b=>b.addEventListener("click",()=>setPage("bracket",b.dataset.player)));
-    document.querySelectorAll("[data-pick]").forEach(sel=>sel.addEventListener("change",()=>{const old=s.picks.find(p=>p.user_id===s.user.id&&p.game_slot===sel.dataset.pick);if(old)old.team_id=sel.value;else s.picks.push({user_id:s.user.id,game_slot:sel.dataset.pick,team_id:sel.value});}));
+    document.querySelectorAll("[data-pick]").forEach(sel=>sel.addEventListener("change",()=>{const old=s.picks.find(p=>p.user_id===s.user.id&&p.game_slot===sel.dataset.pick);if(old)old.team_id=sel.value;else s.picks.push({user_id:s.user.id,game_slot:sel.dataset.pick,team_id:sel.value});render();}));
     $("saveBracketBtn")?.addEventListener("click",saveBracket);
     document.querySelectorAll("[data-save-team]").forEach(b=>b.addEventListener("click",()=>saveTeam(b.dataset.saveTeam)));
     document.querySelectorAll("[data-save-game]").forEach(b=>b.addEventListener("click",()=>saveGame(b.dataset.saveGame)));
@@ -194,7 +194,7 @@
   $("signOutBtn").addEventListener("click",async()=>{await db.auth.signOut();showSession(null);});
   document.querySelectorAll(".nav-btn").forEach(b=>b.addEventListener("click",()=>setPage(b.dataset.page)));
   if(!db){connection("offline");$("loginMessage").textContent="Supabase library failed to load. Refresh the page.";return;}
-  db.auth.onAuthStateChange((event,session)=>{if(session?.user?.id!==s.user?.id)showSession(session);});
+  db.auth.onAuthStateChange((event,session)=>{if(session?.user?.id!==s.user?.id)setTimeout(()=>showSession(session),0);});
   db.auth.getSession().then(r=>showSession(r.data.session));
   setInterval(countdown,1000);setInterval(()=>{if(s.user)load();},60000);countdown();
 })();
