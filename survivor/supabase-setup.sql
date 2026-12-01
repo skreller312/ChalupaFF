@@ -219,3 +219,36 @@ grant select on public.profiles, public.league_settings, public.teams, public.ga
 grant insert, update, delete on public.picks, public.bracket_entries to authenticated;
 grant update on public.profiles to authenticated;
 grant update on public.teams, public.games, public.league_settings to authenticated;
+
+-- Prevent a user from granting themselves administrator status.
+create or replace function public.guard_survivor_admin_flag()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if new.is_admin is distinct from old.is_admin and not public.is_survivor_admin() then
+    raise exception 'Only an existing league administrator can change administrator status';
+  end if;
+  return new;
+end; $$;
+drop trigger if exists guard_survivor_admin_flag on public.profiles;
+create trigger guard_survivor_admin_flag before update on public.profiles
+for each row execute procedure public.guard_survivor_admin_flag();
+
+revoke update on public.profiles from authenticated;
+grant update(display_name) on public.profiles to authenticated;
+
+-- Enable Supabase Realtime broadcasts for the live dashboard.
+do $$
+begin
+  alter publication supabase_realtime add table public.games;
+exception when duplicate_object then null;
+end $$;
+do $$
+begin
+  alter publication supabase_realtime add table public.picks;
+exception when duplicate_object then null;
+end $$;
+do $$
+begin
+  alter publication supabase_realtime add table public.profiles;
+exception when duplicate_object then null;
+end $$;
