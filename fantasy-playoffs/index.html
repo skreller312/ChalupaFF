@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#07111f">
+  <meta name="description" content="Four-manager NFL Fantasy Playoffs snake draft.">
+  <title>Fantasy Playoffs | ChalupaFF</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800;900&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="./"><span class="brand-mark">F</span><span>FANTASY<span class="brand-light">PLAYOFFS</span><small>CHALUPAFF • FOUR-MAN DRAFT</small></span></a>
+    <span id="connection" class="connection"><i></i> CONNECTING</span>
+  </header>
+  <main class="shell">
+    <section class="intro">
+      <div><p class="kicker">THE ROAD TO THE SUPER BOWL</p><h1>BUILD YOUR<br><em>PLAYOFF ROSTER.</em></h1><p class="muted">Four managers. Eleven picks each. One player per NFL team. Player stats and eligibility are placeholders until the player pool is loaded.</p></div>
+      <div class="status-card"><span>DRAFT STATUS</span><strong id="draftStatus">LOBBY</strong><small id="pickStatus">44 PICKS · SNAKE FORMAT</small></div>
+    </section>
+    <div id="setupNotice" class="setup-notice hidden" role="status"></div>
+    <nav class="tabs" aria-label="Fantasy Playoffs tabs">
+      <button class="tab active" data-tab="draft">DRAFT</button>
+      <button class="tab" data-tab="scoring">SCORING</button>
+    </nav>
+    <section id="draftTab">
+      <div class="seat-panel">
+        <div class="section-heading"><div><p class="kicker">CLAIM YOUR SPOT</p><h2>THE DRAFT ROOM</h2></div><span class="live-pill"><i></i> ROOM SYNC</span></div>
+        <div id="seats" class="seats"></div>
+        <form id="claimForm" class="claim-form hidden">
+          <label id="claimLabel" for="managerName">YOUR DISPLAY NAME</label>
+          <div class="claim-controls"><input id="managerName" maxlength="30" placeholder="Enter your name" required><button class="primary" type="submit">CLAIM POSITION</button></div>
+          <p id="claimMessage" class="message" role="status"></p>
+        </form>
+        <div class="room-actions"><button id="startDraft" class="primary hidden" type="button">START DRAFT</button><button id="releaseSeat" class="quiet hidden" type="button">RELEASE MY POSITION</button><span id="mySeat" class="muted"></span></div>
+      </div>
+      <div class="draft-layout">
+        <section class="panel board-panel"><div class="section-heading"><div><p class="kicker">44 TOTAL SELECTIONS</p><h2>DRAFT BOARD</h2></div><span id="onClock" class="on-clock">WAITING TO START</span></div><div id="draftBoard" class="draft-board"></div></section>
+        <section class="panel player-panel"><div class="section-heading"><div><p class="kicker">PLAYOFF PLAYER POOL</p><h2>AVAILABLE PLAYERS</h2></div><span id="availableCount" class="muted">0 AVAILABLE</span></div>
+          <div class="filters"><input id="playerSearch" type="search" placeholder="Search players…" aria-label="Search players"><select id="positionFilter" aria-label="Filter position"><option value="">All positions</option><option>QB</option><option>RB</option><option>WR</option><option>TE</option></select><select id="teamFilter" aria-label="Filter NFL team"><option value="">All teams</option></select></div>
+          <div class="player-head"><span>PLAYER</span><span>PPG</span><span>SEASON</span><span>LAST 4</span><span></span></div><div id="players" class="players"></div>
+        </section>
+        <aside class="panel roster-panel"><div class="section-heading"><div><p class="kicker">YOUR 11 PLAYERS</p><h2>MY ROSTER</h2></div><span id="rosterProgress" class="muted">0 / 11</span></div><div id="myRoster" class="roster"></div><p id="rosterRules" class="roster-rules">One player per NFL team. No duplicate players.</p></aside>
+      </div>
+    </section>
+    <section id="scoringTab" class="hidden"><div class="panel scoring-panel"><p class="kicker">LEAGUE SETTINGS</p><h2>SCORING</h2><p class="muted">Draft-room updates sync through Supabase. Player statistics and live scoring are not connected yet; scoring values shown here are provisional placeholders pending final league-settings verification.</p><div id="scoringRules" class="scoring-grid"></div></div></section>
+    <footer><span>CHALUPAFF</span><span>BUILT FOR THE BRAGGING RIGHTS.</span><span id="updatedAt">Waiting for live data…</span></footer>
+  </main>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="app.js"></script>
+</body>
+</html>
