@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ChalupaFF — Drafted & Kept Audit</title>
+<style>
+body{font:15px/1.5 Inter,system-ui,sans-serif;background:#091523;color:#eef5fb;max-width:760px;margin:44px auto;padding:0 18px}
+main{background:#102238;border:1px solid #29435b;border-radius:14px;padding:24px}
+h1{margin-top:0;font-size:25px}p{color:#b5c7d7}button{background:#1689d2;color:white;border:0;border-radius:8px;padding:12px 18px;font-weight:800;cursor:pointer}button:disabled{opacity:.5;cursor:wait}
+#status{white-space:pre-wrap;background:#081421;border-radius:8px;padding:14px;margin-top:18px;color:#d9e7f2}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+</head>
+<body><main>
+<h1>2026 Drafted & Never Moved</h1>
+<p>Audits the 2026 draft against completed 2026 transactions and current rosters. Prior-season activity does not disqualify a player.</p>
+<p><b>League:</b> 1357387667003678720</p>
+<button id="run">Build Excel spreadsheet</button>
+<div id="status">Ready. Click to retrieve the league data from Sleeper.</div>
+</main>
+<script>
+const LEAGUE="1357387667003678720";
+const $=id=>document.getElementById(id);
+function say(s){$("status").textContent=s;}
+async function get(url){
+ const r=await fetch(url);
+ if(!r.ok)throw new Error("HTTP "+r.status+" — "+url);
+ return r.json();
+}
+async function run(){
+ const btn=$("run");btn.disabled=true;
+ try{
+  say("1/5 — Loading league, managers, rosters and drafts…");
+  const [league,users,rosters,drafts]=await Promise.all([
+   get("https://api.sleeper.app/v1/league/"+LEAGUE),
+   get("https://api.sleeper.app/v1/league/"+LEAGUE+"/users"),
+   get("https://api.sleeper.app/v1/league/"+LEAGUE+"/rosters"),
+   get("https://api.sleeper.app/v1/league/"+LEAGUE+"/drafts")
+  ]);
+  const season=String(league.season||"2026");
+  const draft=drafts.find(d=>String(d.season)===season);
+  if(!draft)throw new Error("No "+season+" draft found for this league.");
+  say("2/5 — Loading draft picks and player names…");
+  const [picks,players]=await Promise.all([
+   get("https://api.sleeper.app/v1/draft/"+draft.draft_id+"/picks"),
+   get("https://api.sleeper.app/v1/players/nfl")
+  ]);
+  say("3/5 — Checking all 18 weeks of "+season+" transactions…");
+  const txWeeks=await Promise.all(Array.from({length:18},(_,i)=>
+   get("https://api.sleeper.app/v1/league/"+LEAGUE+"/transactions/"+(i+1))
+  ));
+  const tx=txWeeks.flat().filter(t=>t&&t.status==="complete");
+  const moved=new Set();
+  for(const t of tx){
+   // Sleeper records traded/waiver/free-agent player movement in adds/drops,
+   // keyed by player ID. Scan every completed transaction, not just trades.
+   for(const id of Object.keys(t.adds||{}))moved.add(String(id));
+   for(const id of Object.keys(t.drops||{}))moved.add(String(id));
+  }
+  say("4/5 — Matching original draft owners to current rosters…");
+  const rosterMap=new Map(rosters.map(r=>[String(r.roster_id),r]));
+  const userMap=new Map(users.map(u=>[String(u.user_id),u]));
+  const rows=[];
+  for(const pick of picks){
+   const id=String(pick.player_id||"");
+   if(!id||moved.has(id))continue;
+   const roster=rosterMap.get(String(pick.roster_id));
+   if(!roster)continue;
+   const rosterIds=[...(roster.players||[]),...(roster.reserve||[]),...(roster.taxi||[])].map(String);
+   if(!rosterIds.includes(id))continue;
+   const player=players[id];if(!player)continue;
+   const manager=userMap.get(String(roster.owner_id));
+   const owner=manager?.metadata?.team_name||manager?.display_name||manager?.username||("Roster "+roster.roster_id);
+   rows.push({Owner:owner,Player:player.full_name||[player.first_name,player.last_name].filter(Boolean).join(" "),"Draft Round":Number(pick.round)||""});
+  }
+  rows.sort((a,b)=>a.Owner.localeCompare(b.Owner)||Number(a["Draft Round"])-Number(b["Draft Round"])||a.Player.localeCompare(b.Player));
+  say("5/5 — Creating workbook…");
+  if(typeof XLSX==="undefined")throw new Error("Excel library did not load. Check your internet connection and retry.");
+  const ws=XLSX.utils.json_to_sheet(rows);
+  ws["!cols"]=[{wch:24},{wch:28},{wch:14}];
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"Drafted & Kept");
+  XLSX.writeFile(wb,"ChalupaFF_"+season+"_Drafted_Never_Moved.xlsx");
+  say("Finished. "+rows.length+" players qualified.\n\nChecked "+picks.length+" draft picks and "+tx.length+" completed transactions across weeks 1–18 of "+season+".\n\nPrior-season transactions were ignored. Players must still be on their original drafting manager's roster.");
+ }catch(e){say("Export failed:\n"+e.message+"\n\nPlease send me this error.");}
+ finally{btn.disabled=false;}
+}
+$("run").addEventListener("click",run);
+</script></body></html>
