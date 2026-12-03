@@ -168,12 +168,12 @@ with check ((user_id = auth.uid() and not public.picks_are_locked()) or public.i
 -- SECURITY DEFINER bypasses picks RLS but returns aggregate counts only.
 create or replace function public.get_survivor_pick_status()
 returns table(user_id uuid, picks_submitted integer)
-language sql stable security definer set search_path = public as $
+language sql stable security definer set search_path = public as $$
   select p.user_id, count(pk.game_slot)::integer as picks_submitted
   from public.profiles p
   left join public.picks pk on pk.user_id = p.user_id
   group by p.user_id;
-$;
+$$;
 revoke all on function public.get_survivor_pick_status() from public;
 grant execute on function public.get_survivor_pick_status() to authenticated;
 
