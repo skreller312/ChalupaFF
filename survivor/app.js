@@ -41,7 +41,11 @@
       ]);
       for(const r of res)if(r.error)throw r.error;
       s.profiles=res[0].data||[];s.teams=res[1].data||[];s.games=res[2].data||[];s.picks=res[3].data||[];s.entries=res[4].data||[];s.settings=res[5].data||null;
-      const statusResult=await db.rpc("get_survivor_pick_status");if(statusResult.error)throw statusResult.error;s.pickStatus=statusResult.data||[];
+      const statusResult=await db.rpc("get_survivor_pick_status");
+      if(statusResult.error){
+        console.warn("Pick progress RPC unavailable; using visible picks as a temporary fallback.",statusResult.error);
+        s.pickStatus=s.profiles.map(p=>({user_id:p.user_id,picks_submitted:s.picks.filter(x=>x.user_id===p.user_id).length}));
+      }else s.pickStatus=statusResult.data||[];
       s.profile=profile(s.user.id);
       $("adminNav").classList.toggle("hidden",!s.profile?.is_admin);
       $("welcomeText").textContent="Welcome back, "+(s.profile?.display_name||s.user.email.split("@")[0])+". Make every pick count.";
