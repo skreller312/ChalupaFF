@@ -21,69 +21,81 @@ const base="https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl/seasons/"+SE
 async function api(url){
  const r=await fetch(url,{credentials:"omit",headers:{"Accept":"application/json"}});
  if(!r.ok)throw new Error("ESPN API HTTP "+r.status+" at "+url);
- return r.json();
+ const d=await r.json();
+ if(!d||typeof d!=="object"||Array.isArray(d))throw new Error("ESPN returned an unexpected response.");
+ return d;
 }
-const uniq=a=>[...new Map(a.map(x=>[x.id,x])).values()];
 async function run(){
  const b=$("run");b.disabled=true;
  try{
-  say("1/4 — Loading ESPN draft, teams, rosters, and league status…");
-  const core=await api(base+"?view=mDraftDetail&view=mTeam&view=mStatus");
+  say("1/4 — Loading draft, managers, current rosters, and league status…");
+  const core=await api(base+"?view=mDraftDetail&view=mTeam&view=mRoster&view=mStatus");
   const picks=core.draftDetail?.picks||[];
   const teams=core.teams||[];
   const members=core.members||[];
-  if(!picks.length)throw new Error("No draft picks were returned. Confirm this is the 2026 season and the league is publicly accessible.");
+  if(!picks.length)throw new Error("ESPN returned no draft picks. The league may be private, the season may be incorrect, or the draft-detail view may not be available.");
+  if(!teams.length)throw new Error("ESPN returned no teams.");
+  const entries=teams.reduce((n,t)=>n+(t.roster?.entries||[]).length,0);
+  if(!entries)throw new Error("Draft data loaded, but ESPN returned no roster entries. The previous version omitted the mRoster view; if this persists, the league API is not returning current rosters.");
+  const memberMap=new Map(members.map(m=>[String(m.id),[m.firstName,m.lastName].filter(Boolean).join(" ")||m.displayName||""]));
+  const teamMap=new Map(),currentRoster=new Map(),playerNames=new Map();
+  for(const t of teams){
+   const owner=(t.owners||[]).map(id=>memberMap.get(String(id))).filter(Boolean).join(", ")||t.name||[t.location,t.nickname].filter(Boolean).join(" ")||("Team "+t.id);
+   teamMap.set(Number(t.id),owner);
+   for(const e of (t.roster?.entries||[])){
+    const pid=Number(e.playerId);
+    if(!Number.isFinite(pid))continue;
+    currentRoster.set(pid,Number(t.id));
+    const p=e.playerPoolEntry?.player||{};
+    playerNames.set(pid,p.fullName||((p.firstName||"")+" "+(p.lastName||"")).trim());
+   }
+  }
   const status=core.status||{};
   const first=Number(status.firstScoringPeriod||1);
   const last=Number(status.latestScoringPeriod||status.currentScoringPeriod||18);
-  const memberMap=new Map(members.map(m=>[String(m.id),[m.firstName,m.lastName].filter(Boolean).join(" ")||m.displayName||m.id]));
-  const teamMap=new Map();
-  const rosterPlayerNames=new Map();
-  for(const t of teams){
-    const ownerIds=t.owners||[];
-    const owner=ownerIds.map(id=>memberMap.get(String(id))).filter(Boolean).join(", ")||t.name||("Team "+t.id);
-    teamMap.set(Number(t.id),owner);
-    for(const e of (t.roster?.entries||[])){
-      const pp=e.playerPoolEntry?.player||e.player||{};
-      if(e.playerId!=null)rosterPlayerNames.set(Number(e.playerId),pp.fullName||((pp.firstName||"")+" "+(pp.lastName||"")).trim());
-    }
-  }
-  say("2/4 — Loading completed transactions for scoring periods "+first+"–"+last+"…");
-  const periods=Array.from({length:Math.max(0,last-first+1)},(_,i)=>first+i);
+  if(!Number.isFinite(last)||last<first||last>30)throw new Error("ESPN returned an invalid scoring-period range ("+first+"–"+last+").");
+  say("2/4 — Checking transactions for scoring periods "+first+"–"+last+"…");
+  const periods=Array.from({length:last-first+1},(_,i)=>first+i);
   const txs=[];
-  for(let i=0;i<periods.length;i+=4){
-    const batch=await Promise.all(periods.slice(i,i+4).map(period=>api(base+"?view=mTransactions2&scoringPeriodId="+period)));
-    for(const d of batch)txs.push(...(d.transactions||[]));
-    say("2/4 — Transactions checked: "+Math.min(i+4,periods.length)+" of "+periods.length+" scoring periods…");
+  for(let i=0;i<periods.length;i+=3){
+   const batch=await Promise.all(periods.slice(i,i+3).map(async period=>{
+    const d=await api(base+"?view=mTransactions2&scoringPeriodId="+period);
+    return d.transactions||[];
+   }));
+   for(const list of batch)txs.push(...list);
+   say("2/4 — Transaction periods checked: "+Math.min(i+3,periods.length)+"/"+periods.length+"; records found: "+txs.length);
   }
   const moved=new Set();
+  let executed=0;
   for(const tx of txs){
-    if(tx.status && tx.status!=="EXECUTED")continue;
-    for(const item of (tx.items||[])){
-      const pid=Number(item.playerId);
-      if(!Number.isFinite(pid))continue;
-      const type=String(item.type||"").toUpperCase();
-      if(["ADD","DROP","TRADED","TRADE","WAIVER","FREE_AGENT"].includes(type) || tx.type==="TRADE" || tx.executionType==="TRADE")moved.add(pid);
-    }
+   if(String(tx.status||"").toUpperCase()!=="EXECUTED")continue;
+   executed++;
+   const isTrade=String(tx.type||"").toUpperCase()==="TRADE"||String(tx.executionType||"").toUpperCase()==="TRADE";
+   for(const item of (tx.items||[])){
+    const pid=Number(item.playerId);
+    if(!Number.isFinite(pid))continue;
+    const type=String(item.type||"").toUpperCase();
+    if(isTrade||type==="ADD"||type==="DROP"||type==="TRADED")moved.add(pid);
+   }
   }
-  say("3/4 — Comparing original draft teams with current rosters…");
-  const currentRoster=new Map();
-  for(const t of teams)for(const e of (t.roster?.entries||[]))if(e.playerId!=null)currentRoster.set(Number(e.playerId),Number(t.id));
-  const out=[];
+  if(txs.length===0)throw new Error("ESPN returned zero transaction records across "+periods.length+" scoring periods. I stopped rather than creating a misleading list. This may be an ESPN API permissions or transaction-filter issue.");
+  say("3/4 — Matching draft selections against current rosters and executed transactions…");
+  const rows=[];
   for(const p of picks){
-    const pid=Number(p.playerId),teamId=Number(p.teamId);
-    if(!Number.isFinite(pid)||moved.has(pid)||currentRoster.get(pid)!==teamId)continue;
-    const name=rosterPlayerNames.get(pid);
-    if(!name)continue;
-    out.push({Owner:teamMap.get(teamId)||("Team "+teamId),Player:name,"Draft Round":Number(p.roundId)||""});
+   const pid=Number(p.playerId),tid=Number(p.teamId);
+   if(!Number.isFinite(pid)||moved.has(pid)||currentRoster.get(pid)!==tid)continue;
+   const name=playerNames.get(pid);
+   if(!name)continue;
+   rows.push({Owner:teamMap.get(tid)||("Team "+tid),Player:name,"Draft Round":Number(p.roundId)||""});
   }
-  out.sort((a,b)=>a.Owner.localeCompare(b.Owner)||a["Draft Round"]-b["Draft Round"]||a.Player.localeCompare(b.Player));
+  rows.sort((a,b)=>a.Owner.localeCompare(b.Owner)||a["Draft Round"]-b["Draft Round"]||a.Player.localeCompare(b.Player));
   say("4/4 — Creating Excel workbook…");
-  const ws=XLSX.utils.json_to_sheet(out);ws["!cols"]=[{wch:25},{wch:30},{wch:14}];
+  const ws=XLSX.utils.json_to_sheet(rows,{header:["Owner","Player","Draft Round"]});
+  ws["!cols"]=[{wch:25},{wch:30},{wch:14}];
   const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"Drafted & Never Moved");
   XLSX.writeFile(wb,"ESPN_875459_Drafted_Never_Moved_2026.xlsx");
-  say("Complete.\n\n"+out.length+" players qualified.\n"+picks.length+" draft picks checked.\n"+txs.length+" transaction records checked across scoring periods "+first+"–"+last+".\n\nDownloaded: ESPN_875459_Drafted_Never_Moved_2026.xlsx");
- }catch(e){say("Could not complete the export:\n"+e.message+"\n\nIf ESPN blocks the browser request, send me this exact error. Private leagues may require ESPN authentication cookies, but do not send those cookies here.");}
+  say("Complete.\n\n"+rows.length+" players qualified.\n"+picks.length+" draft picks checked.\n"+entries+" current roster entries checked.\n"+executed+" executed transactions checked ("+txs.length+" total records).\n\nThe Excel file includes headers even if no players qualify.");
+ }catch(e){say("Export stopped — no spreadsheet was created.\n\n"+e.message+"\n\nSend me this status text if it fails again; the helper now reports missing draft, roster, or transaction data instead of silently downloading an empty workbook.");}
  finally{b.disabled=false;}
 }
 $("run").addEventListener("click",run);
