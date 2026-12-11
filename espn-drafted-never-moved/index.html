@@ -65,30 +65,53 @@ async function run(){
    for(const list of batch)txs.push(...list);
    say("2/4 — Transaction periods checked: "+Math.min(i+3,periods.length)+"/"+periods.length+"; records found: "+txs.length);
   }
-  const moved=new Set();
-  let executed=0;
-  for(const tx of txs){
-   if(String(tx.status||"").toUpperCase()!=="EXECUTED")continue;
+  const uniqueTxs=[...new Map(txs.map((tx,i)=>[String(tx.id??("no-id-"+i)),tx])).values()];
+  const moved=new Set(),statusCounts={},typeCounts={};
+  let executed=0,itemCount=0,itemsWithPlayerId=0;
+  for(const tx of uniqueTxs){
+   const st=String(tx.status??"MISSING").toUpperCase();statusCounts[st]=(statusCounts[st]||0)+1;
+   if(st!=="EXECUTED" && st!=="4" && st!=="PROCESSED")continue;
    executed++;
-   const isTrade=String(tx.type||"").toUpperCase()==="TRADE"||String(tx.executionType||"").toUpperCase()==="TRADE";
+   const txType=String(tx.type??tx.executionType??"").toUpperCase();
    for(const item of (tx.items||[])){
+    itemCount++;
+    const type=String(item.type??"").toUpperCase();typeCounts[type||"MISSING"]=(typeCounts[type||"MISSING"]||0)+1;
     const pid=Number(item.playerId);
     if(!Number.isFinite(pid))continue;
-    const type=String(item.type||"").toUpperCase();
-    if(isTrade||type==="ADD"||type==="DROP"||type==="TRADED")moved.add(pid);
+    itemsWithPlayerId++;
+    if(["ADD","DROP","TRADED","TRADE"].includes(type)||txType==="TRADE")moved.add(pid);
    }
   }
-  if(txs.length===0)throw new Error("ESPN returned zero transaction records across "+periods.length+" scoring periods. I stopped rather than creating a misleading list. This may be an ESPN API permissions or transaction-filter issue.");
-  say("3/4 — Matching draft selections against current rosters and executed transactions…");
+  if(uniqueTxs.length===0)throw new Error("ESPN returned zero transaction records.");
+  say("3/4 — Matching draft selections against current rosters and transactions…");
+  const validPicks=picks.filter(p=>Number.isFinite(Number(p.playerId))&&Number.isFinite(Number(p.teamId)));
+  const onOriginalRoster=validPicks.filter(p=>currentRoster.get(Number(p.playerId))===Number(p.teamId));
+  const notMoved=onOriginalRoster.filter(p=>!moved.has(Number(p.playerId)));
   const rows=[];
-  for(const p of picks){
-   const pid=Number(p.playerId),tid=Number(p.teamId);
-   if(!Number.isFinite(pid)||moved.has(pid)||currentRoster.get(pid)!==tid)continue;
-   const name=playerNames.get(pid);
+  for(const p of notMoved){
+   const pid=Number(p.playerId),tid=Number(p.teamId),name=playerNames.get(pid);
    if(!name)continue;
    rows.push({Owner:teamMap.get(tid)||("Team "+tid),Player:name,"Draft Round":Number(p.roundId)||""});
   }
   rows.sort((a,b)=>a.Owner.localeCompare(b.Owner)||a["Draft Round"]-b["Draft Round"]||a.Player.localeCompare(b.Player));
+  const diagnostic=[
+   "Audit diagnostics:",
+   "Draft picks returned: "+picks.length,
+   "Picks with player + team IDs: "+validPicks.length,
+   "Drafted players still rostered by original team: "+onOriginalRoster.length,
+   "Players among those with a detected transaction: "+(onOriginalRoster.length-notMoved.length),
+   "Unique transaction records: "+uniqueTxs.length+" (raw responses: "+txs.length+")",
+   "Executed transactions recognized: "+executed,
+   "Transaction items: "+itemCount+"; items with player IDs: "+itemsWithPlayerId,
+   "Unique player IDs marked moved: "+moved.size,
+   "Transaction statuses: "+JSON.stringify(statusCounts),
+   "Transaction item types: "+JSON.stringify(typeCounts),
+   "Sample transaction shape: "+JSON.stringify(uniqueTxs.slice(0,2).map(t=>({id:t.id,status:t.status,type:t.type,executionType:t.executionType,items:(t.items||[]).slice(0,3)})))
+  ].join("\\n");
+  if(!rows.length){
+   say("No spreadsheet created because zero players qualified.\\n\\n"+diagnostic+"\\n\\nSend me this diagnostic text. It will show whether the issue is the roster comparison or transaction parsing.");
+   return;
+  }
   say("4/4 — Creating Excel workbook…");
   const ws=XLSX.utils.json_to_sheet(rows,{header:["Owner","Player","Draft Round"]});
   ws["!cols"]=[{wch:25},{wch:30},{wch:14}];
