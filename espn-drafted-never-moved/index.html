@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ESPN Drafted & Never Moved Audit</title>
+<style>
+body{font:15px/1.5 system-ui,Arial,sans-serif;max-width:780px;margin:40px auto;padding:0 18px;color:#17212b}
+h1{font-size:26px}button{background:#1769aa;color:#fff;border:0;border-radius:8px;padding:12px 18px;font-weight:700;cursor:pointer}button:disabled{opacity:.55;cursor:wait}
+#status{white-space:pre-wrap;background:#f2f5f8;border-radius:8px;padding:14px;margin-top:18px}.note{color:#4d5b68;font-size:14px}
+</style><script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+</head><body>
+<h1>ESPN: Drafted & Never Moved</h1>
+<p>League <b>875459</b> · Season <b>2026</b></p>
+<p>Exports players who were drafted in 2026, remain on the same manager's roster, and had no completed add, drop, or trade transaction during the 2026 season. Prior-season transactions do not count.</p>
+<button id="run">Build Excel spreadsheet</button><div id="status">Ready. Click the button to retrieve the ESPN league data.</div>
+<p class="note">Uses ESPN's public league API. No ESPN password or cookies are requested. The spreadsheet contains Owner, Player, and Draft Round.</p>
+<script>
+const LEAGUE=875459,SEASON=2026,$=id=>document.getElementById(id);
+function say(t){$("status").textContent=t;}
+const base="https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl/seasons/"+SEASON+"/segments/0/leagues/"+LEAGUE;
+async function api(url){
+ const r=await fetch(url,{credentials:"omit",headers:{"Accept":"application/json"}});
+ if(!r.ok)throw new Error("ESPN API HTTP "+r.status+" at "+url);
+ return r.json();
+}
+const uniq=a=>[...new Map(a.map(x=>[x.id,x])).values()];
+async function run(){
+ const b=$("run");b.disabled=true;
+ try{
+  say("1/4 — Loading ESPN draft, teams, rosters, and league status…");
+  const core=await api(base+"?view=mDraftDetail&view=mTeam&view=mStatus");
+  const picks=core.draftDetail?.picks||[];
+  const teams=core.teams||[];
+  const members=core.members||[];
+  if(!picks.length)throw new Error("No draft picks were returned. Confirm this is the 2026 season and the league is publicly accessible.");
+  const status=core.status||{};
+  const first=Number(status.firstScoringPeriod||1);
+  const last=Number(status.latestScoringPeriod||status.currentScoringPeriod||18);
+  const memberMap=new Map(members.map(m=>[String(m.id),[m.firstName,m.lastName].filter(Boolean).join(" ")||m.displayName||m.id]));
+  const teamMap=new Map();
+  const rosterPlayerNames=new Map();
+  for(const t of teams){
+    const ownerIds=t.owners||[];
+    const owner=ownerIds.map(id=>memberMap.get(String(id))).filter(Boolean).join(", ")||t.name||("Team "+t.id);
+    teamMap.set(Number(t.id),owner);
+    for(const e of (t.roster?.entries||[])){
+      const pp=e.playerPoolEntry?.player||e.player||{};
+      if(e.playerId!=null)rosterPlayerNames.set(Number(e.playerId),pp.fullName||pp.firstName&&pp.lastName?((pp.firstName||"")+" "+(pp.lastName||"")).trim():"");
+    }
+  }
+  say("2/4 — Loading completed transactions for scoring periods "+first+"–"+last+"…");
+  const periods=Array.from({length:Math.max(0,last-first+1)},(_,i)=>first+i);
+  const txs=[];
+  for(let i=0;i<periods.length;i+=4){
+    const batch=await Promise.all(periods.slice(i,i+4).map(period=>api(base+"?view=mTransactions2&scoringPeriodId="+period)));
+    for(const d of batch)txs.push(...(d.transactions||[]));
+    say("2/4 — Transactions checked: "+Math.min(i+4,periods.length)+" of "+periods.length+" scoring periods…");
+  }
+  const moved=new Set();
+  for(const tx of txs){
+    if(tx.status && tx.status!=="EXECUTED")continue;
+    for(const item of (tx.items||[])){
+      const pid=Number(item.playerId);
+      if(!Number.isFinite(pid))continue;
+      const type=String(item.type||"").toUpperCase();
+      if(["ADD","DROP","TRADED","TRADE","WAIVER","FREE_AGENT"].includes(type) || tx.type==="TRADE" || tx.executionType==="TRADE")moved.add(pid);
+    }
+  }
+  say("3/4 — Comparing original draft teams with current rosters…");
+  const currentRoster=new Map();
+  for(const t of teams)for(const e of (t.roster?.entries||[]))if(e.playerId!=null)currentRoster.set(Number(e.playerId),Number(t.id));
+  const out=[];
+  for(const p of picks){
+    const pid=Number(p.playerId),teamId=Number(p.teamId);
+    if(!Number.isFinite(pid)||moved.has(pid)||currentRoster.get(pid)!==teamId)continue;
+    const name=rosterPlayerNames.get(pid);
+    if(!name)continue;
+    out.push({Owner:teamMap.get(teamId)||("Team "+teamId),Player:name,"Draft Round":Number(p.roundId)||""});
+  }
+  out.sort((a,b)=>a.Owner.localeCompare(b.Owner)||a["Draft Round"]-b["Draft Round"]||a.Player.localeCompare(b.Player));
+  say("4/4 — Creating Excel workbook…");
+  const ws=XLSX.utils.json_to_sheet(out);ws["!cols"]=[{wch:25},{wch:30},{wch:14}];
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"Drafted & Never Moved");
+  XLSX.writeFile(wb,"ESPN_875459_Drafted_Never_Moved_2026.xlsx");
+  say("Complete.\n\n"+out.length+" players qualified.\n"+picks.length+" draft picks checked.\n"+txs.length+" transaction records checked across scoring periods "+first+"–"+last+".\n\nDownloaded: ESPN_875459_Drafted_Never_Moved_2026.xlsx");
+ }catch(e){say("Could not complete the export:\n"+e.message+"\n\nIf ESPN blocks the browser request, send me this exact error. Private leagues may require ESPN authentication cookies, but do not send those cookies here.");}
+ finally{b.disabled=false;}
+}
+$("run").addEventListener("click",run);
+</script></body></html>
