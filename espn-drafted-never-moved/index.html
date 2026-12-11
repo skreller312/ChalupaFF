@@ -45,7 +45,7 @@ async function run(){
     teamMap.set(Number(t.id),owner);
     for(const e of (t.roster?.entries||[])){
       const pp=e.playerPoolEntry?.player||e.player||{};
-      if(e.playerId!=null)rosterPlayerNames.set(Number(e.playerId),pp.fullName||pp.firstName&&pp.lastName?((pp.firstName||"")+" "+(pp.lastName||"")).trim():"");
+      if(e.playerId!=null)rosterPlayerNames.set(Number(e.playerId),pp.fullName||((pp.firstName||"")+" "+(pp.lastName||"")).trim());
     }
   }
   say("2/4 — Loading completed transactions for scoring periods "+first+"–"+last+"…");
